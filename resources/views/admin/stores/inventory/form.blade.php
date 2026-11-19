@@ -61,13 +61,13 @@
                             </div>
                             <div class="col-md-3 mb-3">
                                 <label class="form-label">Minimum Stock</label>
-                                <input type="number" name="min_stock" class="form-control" min="0" step="0.01" value="{{ old('min_stock', $item->min_stock ? qty($item->min_stock) : '') }}">
+                                <input type="number" name="min_stock" class="form-control" min="0" step="1" inputmode="numeric" value="{{ old('min_stock', $item->min_stock ? qty($item->min_stock) : '') }}">
                                 <div class="form-text">Alert when stock falls to this level.</div>
                             </div>
                             @unless ($item->exists)
                                 <div class="col-md-3 mb-3">
                                     <label class="form-label">Opening Stock</label>
-                                    <input type="number" name="opening_stock" class="form-control" min="0" step="0.01" value="{{ old('opening_stock') }}">
+                                    <input type="number" name="opening_stock" class="form-control" min="0" step="1" inputmode="numeric" value="{{ old('opening_stock') }}">
                                     <div class="form-text">Quantity in the store now.</div>
                                 </div>
                             @else

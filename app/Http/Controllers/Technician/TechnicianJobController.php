@@ -37,7 +37,7 @@ class TechnicianJobController extends Controller
     {
         $technicianId = Auth::id();
 
-        $thisMonthJobs = JobRecord::where('assigned_technician_id', $technicianId)
+        $thisMonthJobs = JobRecord::visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()])
             ->get();
@@ -48,7 +48,7 @@ class TechnicianJobController extends Controller
         $onHoldCount = $thisMonthJobs->where('status', 'on_hold')->count();
 
         $todaysSchedule = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number'])
-            ->where('assigned_technician_id', $technicianId)
+            ->visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereDate('scheduled_date', now()->toDateString())
             ->orderByRaw("FIELD(status, 'in_progress', 'on_hold', 'pending', 'completed')")
@@ -72,7 +72,7 @@ class TechnicianJobController extends Controller
         $technicianId = Auth::id();
 
         $query = JobRecord::with(['contract:id,project_name,location', 'unit:id,identification_no,unit_number,unit_type'])
-            ->where('assigned_technician_id', $technicianId)
+            ->visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()]);
 
@@ -110,7 +110,7 @@ class TechnicianJobController extends Controller
         }
 
         $jobs = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_type'])
-            ->where('assigned_technician_id', $technicianId)
+            ->visibleToTechnician(Auth::user())
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()])
             ->whereHas('unit', fn ($q) => $this->matchUnitSearch($q, $search))
             ->orderBy('scheduled_date')
@@ -125,7 +125,7 @@ class TechnicianJobController extends Controller
             'unit_id' => optional($job->unit)->identification_no ?? '—',
             'project' => optional($job->contract)->project_name ?? 'Unknown project',
             'status'  => $job->status,
-            'url'     => route('technician.jobs.show', $job->id),
+            'url'     => route('technician.activities.show', $job->id),
         ]);
 
         return response()->json(['results' => $results]);
@@ -281,19 +281,37 @@ class TechnicianJobController extends Controller
 
         $unit = ElevatorUnit::findOrFail($request->input('elevator_unit_id'));
 
+        if ($block = $this->runningActivityBlock()) {
+            return $block;
+        }
+
         // A PPM can only be started on a unit with no PPM visit this month yet;
         // otherwise the technician opens the existing visit instead of duplicating it.
         if ($type === 'ppm') {
-            $alreadyThisMonth = JobRecord::where('elevator_unit_id', $unit->id)
-                ->where('job_type', 'ppm')
-                ->whereBetween('scheduled_date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
-                ->exists();
-
-            if ($alreadyThisMonth) {
+            $unit->loadMissing('contract.route:id,route_no');
+            $myRoute = $unit->contract && $unit->contract->route_id
+                && Auth::user()->routes()->where('routes.id', $unit->contract->route_id)->exists();
+            if (! $myRoute) {
                 return response()->json([
                     'success' => false,
-                    'errors'  => ['elevator_unit_id' => ['This unit already has a PPM visit this month.']],
+                    'errors'  => ['elevator_unit_id' => ['This unit is on route ' . (optional(optional($unit->contract)->route)->route_no ?? '(none)') . ', not your route. Check the unit ID, or ask your engineer.']],
                 ], 422);
+            }
+
+            $visit = JobRecord::primary()->where('elevator_unit_id', $unit->id)
+                ->where('job_type', 'ppm')
+                ->whereBetween('scheduled_date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
+                ->orderByRaw("status = 'completed' ASC")->first();
+
+            if ($visit && $visit->status === 'completed' && ! optional($visit->completed_at)->isToday()) {
+                return response()->json([
+                    'success' => false,
+                    'errors'  => ['elevator_unit_id' => ['This unit\'s PPM for this month is already completed.']],
+                ], 422);
+            }
+            if ($visit) {
+                // open the month's visit (take it, or join the teammate on it)
+                return response()->json(['success' => true, 'redirect' => route('technician.activities.show', $visit->id)]);
             }
         }
 
@@ -340,6 +358,33 @@ class TechnicianJobController extends Controller
         ]);
     }
 
+    /**
+     * Rev 9: one activity at a time. A technician must SAVE (or complete) the activity that is
+     * running before he can start another one. Saved activities (on hold) don't block — the
+     * supervisor / engineer closes them later from the timesheet.
+     */
+    private function runningActivityBlock(?int $exceptJobId = null): ?\Illuminate\Http\JsonResponse
+    {
+        $running = JobRecord::with('unit:id,identification_no')
+            ->where('assigned_technician_id', Auth::id())
+            ->where('status', 'in_progress')
+            ->when($exceptJobId, fn ($q) => $q->whereKeyNot($exceptJobId))
+            ->latest('check_in_time')
+            ->first();
+
+        if (! $running) {
+            return null;
+        }
+
+        $what = ($running->displayCode() ? $running->displayCode() . ' · ' : '') . (optional($running->unit)->identification_no ?? 'unit');
+
+        return response()->json([
+            'success'  => false,
+            'errors'   => ['general' => ["You still have an open activity ({$what}). Open it and tap Save (or Complete) first, then start the new one."]],
+            'open_url' => route('technician.activities.show', $running->id),
+        ], 422);
+    }
+
     /** The open (not completed) main job of this type on the unit, if any. */
     private function openTeamJob(int $unitId, string $type): ?JobRecord
     {
@@ -352,9 +397,29 @@ class TechnicianJobController extends Controller
             ->first();
     }
 
+    /** Rev 9: my job, my route's unclaimed PPM visit, or a teammate's PPM visit I can join. */
+    private function canOpen(JobRecord $job): bool
+    {
+        if ((int) $job->assigned_technician_id === (int) Auth::id()) {
+            return true;
+        }
+
+        return $job->job_type === 'ppm' && ! $job->parent_job_id && $job->onRouteOf(Auth::user())
+            && Auth::user()->doesWork('ppm')
+            && ($job->isRoutePool() || $job->status !== 'completed' || optional($job->completed_at)->isToday());
+    }
+
     public function activityShow(JobRecord $job)
     {
-        abort_unless($job->assigned_technician_id === Auth::id(), 403);
+        abort_unless($this->canOpen($job), 403);
+
+        // already joined this visit → open my own row
+        if ((int) $job->assigned_technician_id !== (int) Auth::id() && ! $job->isRoutePool()) {
+            $mine = JobRecord::where('parent_job_id', $job->id)->where('assigned_technician_id', Auth::id())->first();
+            if ($mine) {
+                return redirect()->route('technician.activities.show', $mine->id);
+            }
+        }
 
         $job->load(['contract', 'unit', 'parent.technician:id,name']);
 
@@ -378,9 +443,14 @@ class TechnicianJobController extends Controller
      */
     public function activityStart(Request $request, JobRecord $job)
     {
-        abort_unless($job->assigned_technician_id === Auth::id(), 403);
+        abort_unless($this->canOpen($job), 403);
 
-        if ($job->check_in_time) {
+        if ($block = $this->runningActivityBlock($job->id)) {
+            return $block;
+        }
+
+        // (a teammate's visit is joined below — "already started" is about MY row)
+        if ($job->check_in_time && (int) $job->assigned_technician_id === (int) Auth::id()) {
             return response()->json(['success' => false, 'errors' => ['general' => ['This activity has already been started.']]], 422);
         }
 
@@ -395,6 +465,25 @@ class TechnicianJobController extends Controller
 
         if ($validator->fails()) {
             return response()->json(['success' => false, 'errors' => $validator->errors()], 422);
+        }
+
+        // Rev 9: route PPM — the first technician to start takes the visit; a second one joins it
+        $redirect = null;
+        if ((int) $job->assigned_technician_id !== (int) Auth::id()) {
+            $claimed = $job->isRoutePool() && JobRecord::whereKey($job->id)->whereNull('assigned_technician_id')
+                ->update(['assigned_technician_id' => Auth::id()]);
+            $job->refresh();
+            if (! $claimed) {
+                $job = JobRecord::firstOrCreate(
+                    ['parent_job_id' => $job->id, 'assigned_technician_id' => Auth::id()],
+                    ['contract_id' => $job->contract_id, 'elevator_unit_id' => $job->elevator_unit_id, 'job_type' => 'ppm',
+                        'scheduled_date' => $job->scheduled_date, 'status' => 'pending', 'assigned_by' => $job->assigned_by]
+                );
+                if ($job->check_in_time) {
+                    return response()->json(['success' => true, 'redirect' => route('technician.activities.show', $job->id)]);
+                }
+                $redirect = route('technician.activities.show', $job->id);
+            }
         }
 
         $file = $request->file('start_photo');
@@ -413,7 +502,11 @@ class TechnicianJobController extends Controller
 
         $this->recordAttendanceCheckIn(Auth::user(), $now);
 
-        return response()->json(['success' => true, 'message' => 'Activity started.']);
+        return response()->json([
+            'success'  => true,
+            'message'  => $redirect ? 'You joined this PPM visit — your own times are recorded.' : 'Activity started.',
+            'redirect' => $redirect,
+        ]);
     }
 
     public function activitySaveDraft(Request $request, JobRecord $job)
@@ -573,11 +666,14 @@ class TechnicianJobController extends Controller
      */
     private function ppmSearchResults(int $technicianId, string $search)
     {
+        $technician = Auth::user();
         $monthStart = now()->startOfMonth()->toDateString();
         $monthEnd = now()->endOfMonth()->toDateString();
+        $routeIds = $technician->routes()->pluck('routes.id')->all();
 
-        $existing = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number'])
-            ->where('assigned_technician_id', $technicianId)
+        // my visits + my route's unclaimed visits (overdue ones too)
+        $existing = JobRecord::with(['contract:id,project_name,route_id', 'unit:id,identification_no,unit_number'])
+            ->visibleToTechnician($technician)
             ->where('job_type', 'ppm')
             ->whereNotNull('elevator_unit_id')
             ->whereIn('status', ['pending', 'overdue', 'in_progress', 'on_hold'])
@@ -595,22 +691,49 @@ class TechnicianJobController extends Controller
             'job_id'  => $job->id,
             'unit_id' => $this->unitLabel($job->unit),
             'project' => optional($job->contract)->project_name ?? '—',
-            'note'    => $job->scheduled_date->lt(now()->startOfMonth())
+            'note'    => ($job->scheduled_date->lt(now()->startOfMonth())
                 ? 'Overdue — scheduled ' . $job->scheduled_date->format('d M')
-                : 'Scheduled ' . $job->scheduled_date->format('d M'),
+                : 'Scheduled ' . $job->scheduled_date->format('d M'))
+                . ($job->isRoutePool() ? ' · route visit' : ''),
             'url'     => route('technician.activities.show', $job->id),
         ]);
 
-        $unscheduled = ElevatorUnit::with('contract:id,project_name')
+        // a teammate on my route already working this unit's visit → join it (counted once)
+        $teamJobs = $routeIds ? JobRecord::primary()
+            ->with(['contract:id,project_name', 'unit:id,identification_no,unit_number', 'technician:id,name'])
+            ->where('job_type', 'ppm')
+            ->whereNotNull('assigned_technician_id')
+            ->where('assigned_technician_id', '!=', $technicianId)
+            ->whereBetween('scheduled_date', [$monthStart, $monthEnd])
+            ->where(fn ($q) => $q->whereIn('status', ['pending', 'in_progress', 'on_hold'])
+                ->orWhere(fn ($c) => $c->where('status', 'completed')->whereDate('completed_at', today())))
+            ->whereHas('contract', fn ($c) => $c->whereIn('route_id', $routeIds))
+            ->whereDoesntHave('helpers', fn ($h) => $h->where('assigned_technician_id', $technicianId))
+            ->whereNotIn('elevator_unit_id', $existing->pluck('elevator_unit_id'))
+            ->whereHas('unit', fn ($q) => $this->matchUnitSearch($q, $search))
+            ->limit(10)
+            ->get() : collect();
+
+        $results = $results->concat($teamJobs->map(fn ($job) => [
+            'mode'    => 'existing',
+            'job_id'  => $job->id,
+            'unit_id' => $this->unitLabel($job->unit),
+            'project' => optional($job->contract)->project_name ?? '—',
+            'note'    => optional($job->technician)->name . ' is on this visit — tap to JOIN (counted once)',
+            'url'     => route('technician.activities.show', $job->id),
+        ]));
+
+        // Rev 9: an unplanned PPM only on MY route's units (never another route's project)
+        $unscheduled = $routeIds ? ElevatorUnit::with('contract:id,project_name')
             ->where(fn ($q) => $this->matchUnitSearch($q, $search))
-            ->whereNotIn('id', $existing->pluck('elevator_unit_id'))
-            ->whereHas('contract', fn ($q) => $q->where('status', 'active'))
+            ->whereNotIn('id', $existing->pluck('elevator_unit_id')->merge($teamJobs->pluck('elevator_unit_id')))
+            ->whereHas('contract', fn ($q) => $q->where('status', 'active')->whereIn('route_id', $routeIds))
             ->whereDoesntHave('ppmJobs', fn ($q) => $q->whereBetween('scheduled_date', [$monthStart, $monthEnd]))
             ->orderBy('identification_no')
             ->limit(10)
-            ->get();
+            ->get() : collect();
 
-        return $results->concat($unscheduled->map(fn ($unit) => [
+        $results = $results->concat($unscheduled->map(fn ($unit) => [
             'mode'        => 'new',
             'unit_id_pk'  => $unit->id,
             'unit_id'     => $this->unitLabel($unit),
@@ -618,6 +741,21 @@ class TechnicianJobController extends Controller
             'note'        => 'Not scheduled this month — tap to start a PPM',
             'contract_id' => $unit->contract_id,
         ]))->values();
+
+        // the unit exists but is on another route — say so instead of showing nothing
+        if ($results->isEmpty()) {
+            $elsewhere = ElevatorUnit::with('contract.route:id,route_no')
+                ->where(fn ($q) => $this->matchUnitSearch($q, $search))
+                ->limit(3)->get();
+            $results = $elsewhere->map(fn ($unit) => [
+                'mode'    => 'info',
+                'unit_id' => $this->unitLabel($unit),
+                'project' => optional($unit->contract)->project_name ?? '—',
+                'note'    => 'Route ' . (optional(optional($unit->contract)->route)->route_no ?? 'not set') . ' — not your route. Ask your engineer if you should do this PPM.',
+            ]);
+        }
+
+        return $results;
     }
 
     private function matchUnitSearch($query, string $search)
@@ -640,8 +778,8 @@ class TechnicianJobController extends Controller
     private function activityValidationRules(string $type, bool $isHelper = false): array
     {
         $common = [
-            'description'  => ['required', 'string', 'max:1000'],
-            'work_notes'   => ['nullable', 'string', 'max:1000'],
+            // PPM: optional remarks; other jobs: the issue description is required
+            'description'  => [$type === 'ppm' ? 'nullable' : 'required', 'string', 'max:1000'],
             'parts_used'   => ['nullable', 'array'],
             'parts_used.*' => ['nullable', 'string', 'max:255'],
         ];
@@ -671,9 +809,9 @@ class TechnicianJobController extends Controller
 
     private function extractActivityFields(Request $request, string $type): array
     {
+        // (Rev 9: "Work Performed" removed — it repeated the description; old notes are kept)
         $fields = [
             'description' => $request->input('description'),
-            'work_notes'  => $request->input('work_notes'),
             'parts_used'  => array_values(array_filter($request->input('parts_used', []))),
         ];
 
@@ -778,7 +916,7 @@ class TechnicianJobController extends Controller
         $status = in_array($request->input('status'), self::LIST_STATUSES, true) ? $request->input('status') : '';
 
         // Same month + same rules as the dashboard tiles, so the numbers match
-        $statusCounts = JobRecord::where('assigned_technician_id', Auth::id())
+        $statusCounts = JobRecord::visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()])
             ->selectRaw('status, COUNT(*) as total')
@@ -793,7 +931,7 @@ class TechnicianJobController extends Controller
         $technicianId = Auth::id();
 
         $jobs = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number'])
-            ->where('assigned_technician_id', $technicianId)
+            ->visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()])
             ->orderBy('scheduled_date')

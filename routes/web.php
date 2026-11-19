@@ -110,6 +110,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'not.technician', 'n
     Route::post('tracking/{job}/adjust', [TimesheetAdjustmentController::class, 'store'])->name('tracking.adjust');
     // Stores: inventory + Material Requests (MRN) — Rev 8
     Route::prefix('stores')->name('stores.')->group(function () {
+        Route::get('inventory/template', [\App\Http\Controllers\Admin\InventoryController::class, 'template'])->name('inventory.template');
+        Route::post('inventory/import', [\App\Http\Controllers\Admin\InventoryController::class, 'import'])->name('inventory.import');
         Route::get('inventory/search', [\App\Http\Controllers\Admin\InventoryController::class, 'search'])->name('inventory.search');
         Route::get('analytics', [\App\Http\Controllers\Admin\InventoryController::class, 'analytics'])->name('analytics');
         Route::post('inventory/{item}/receive', [\App\Http\Controllers\Admin\InventoryController::class, 'receive'])->name('inventory.receive');
@@ -127,9 +129,16 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'not.technician', 'n
         Route::post('requests/{mr}/cancel', [\App\Http\Controllers\Admin\MaterialRequestController::class, 'cancel'])->name('requests.cancel');
     });
 
+    // Notifications bell (Rev 9)
+    Route::get('notifications', [\App\Http\Controllers\Admin\NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/{id}/open', [\App\Http\Controllers\Admin\NotificationController::class, 'open'])->name('notifications.open');
+    Route::post('notifications/read-all', [\App\Http\Controllers\Admin\NotificationController::class, 'readAll'])->name('notifications.read-all');
+
     // Idle / travel time between jobs (Rev 8)
     Route::get('idle-time', [\App\Http\Controllers\Admin\IdleTimeController::class, 'index'])->name('idle-time.index');
     // Office "Mark as Completed" (engineer / supervisor of the technician, or an admin)
+    Route::get('jobs/{job}/unit-options', [\App\Http\Controllers\Admin\JobCompletionController::class, 'unitOptions'])->name('jobs.unit-options');
+    Route::post('jobs/{job}/change-unit', [\App\Http\Controllers\Admin\JobCompletionController::class, 'changeUnit'])->name('jobs.change-unit');
     Route::post('jobs/{job}/mark-completed', [\App\Http\Controllers\Admin\JobCompletionController::class, 'store'])->name('jobs.mark-completed');
 
     // Elevators currently shut down (priority list)

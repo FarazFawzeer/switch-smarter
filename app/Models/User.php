@@ -23,7 +23,8 @@ class User extends Authenticatable
         'Technician' => '#0E9F9A',
     ];
 
-    public const WORK_CATEGORIES = ['both' => 'PPM + Breakdown', 'ppm' => 'PPM only', 'breakdown' => 'Breakdown & Repair'];
+    /** Technician work categories (Rev 9). A technician can do one, two or all three. PPM needs a fixed route. */
+    public const WORK_CATEGORIES = ['ppm' => 'PPM', 'breakdown' => 'Breakdown', 'repair' => 'Repair'];
 
     protected $fillable = [
         'name',
@@ -60,6 +61,34 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
+
+    /** e.g. ['ppm', 'breakdown'] — empty for non-technicians or when not set. */
+    public function workCategories(): array
+    {
+        return array_values(array_intersect(array_keys(self::WORK_CATEGORIES), explode(',', (string) $this->work_category)));
+    }
+
+    public function doesWork(string $category): bool
+    {
+        // a technician with nothing set is treated as doing everything (older records)
+        $cats = $this->workCategories();
+
+        return $cats === [] || in_array($category, $cats, true);
+    }
+
+    /** Technicians who do this kind of work (or have no category set). */
+    public function scopeDoingWork($query, string $category)
+    {
+        return $query->where(fn ($q) => $q->whereNull('work_category')->orWhere('work_category', '')
+            ->orWhereRaw('FIND_IN_SET(?, work_category)', [$category]));
+    }
+
+    public static function normalizeWorkCategories($value): ?string
+    {
+        $picked = array_values(array_intersect(array_keys(self::WORK_CATEGORIES), (array) $value));
+
+        return $picked ? implode(',', $picked) : null;
+    }
 
     public function engineer(): BelongsTo
     {

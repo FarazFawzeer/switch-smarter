@@ -110,7 +110,7 @@
             results.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'as-result';
-                const noteClass = /JOIN/.test(item.note || '') ? 'join' : (/SHUT DOWN|contract/.test(item.note || '') ? 'warn' : 'ok');
+                const noteClass = /JOIN/.test(item.note || '') ? 'join' : (item.mode === 'info' || /SHUT DOWN|contract/.test(item.note || '') ? 'warn' : 'ok');
 
                 card.innerHTML = `
                     <div class="as-result-ic ${item.mode === 'existing' ? 'existing' : 'new'}">${item.mode === 'existing' ? icons.existing : icons.unit}</div>
@@ -119,12 +119,16 @@
                         <div class="as-result-project"></div>
                         ${item.note ? '<div class="as-result-note ' + noteClass + '"></div>' : ''}
                     </div>
-                    <span class="as-chev">${icons.chev}</span>`;
+                    ${item.mode === 'info' ? '' : '<span class="as-chev">' + icons.chev + '</span>'}`;
                 card.querySelector('.as-result-title').textContent = item.unit_id;
                 card.querySelector('.as-result-project').textContent = item.project;
                 if (item.note) card.querySelector('.as-result-note').textContent = item.note;
 
-                card.addEventListener('click', () => item.mode === 'existing' ? (window.location.href = item.url) : createActivity(item.unit_id_pk, card));
+                if (item.mode === 'info') { card.style.cursor = 'default'; card.style.opacity = '.85'; }
+                card.addEventListener('click', () => {
+                    if (item.mode === 'info') return; // another route's unit: shown for information only
+                    item.mode === 'existing' ? (window.location.href = item.url) : createActivity(item.unit_id_pk, card);
+                });
                 unitResults.appendChild(card);
             });
         }
@@ -159,7 +163,16 @@
                 .then(readJson)
                 .then(data => {
                     if (data.success) { window.location.href = data.redirect; return; }
-                    throw new Error(Object.values(data.errors || {}).flat().join(' ') || 'Could not open the job. Please try again.');
+                    const msg = Object.values(data.errors || {}).flat().join(' ') || 'Could not open the job. Please try again.';
+                    // Rev 9: an activity is still open → offer to go straight to it
+                    if (data.open_url) {
+                        card.style.opacity = ''; card.style.pointerEvents = '';
+                        if (confirm(msg + '
+
+Open that activity now?')) window.location.href = data.open_url;
+                        return;
+                    }
+                    throw new Error(msg);
                 })
                 .catch(err => {
                     card.style.opacity = '';

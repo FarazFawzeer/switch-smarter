@@ -23,6 +23,19 @@ class JobCompletionController extends Controller
 {
     public const OPEN_STATUSES = ['in_progress', 'on_hold'];
 
+    /**
+     * Rev 9: a breakdown / repair can be closed by the office only after the technician has SAVED
+     * its details (status "Work Saved"). A PPM / casual job can be closed once it was started.
+     */
+    public static function canBeClosed(JobRecord $job): bool
+    {
+        if (! in_array($job->status, self::OPEN_STATUSES, true) || ! $job->check_in_time) {
+            return false;
+        }
+
+        return ! in_array($job->job_type, ['breakdown', 'repair'], true) || $job->status === 'on_hold';
+    }
+
     /** Admin/Manager: everyone. Engineer: their team. Supervisor: their own technicians. */
     public static function canComplete(User $user, ?User $technician): bool
     {
@@ -48,6 +61,10 @@ class JobCompletionController extends Controller
 
         if (! in_array($job->status, self::OPEN_STATUSES, true)) {
             return response()->json(['success' => false, 'message' => 'Only a started or saved job can be marked as completed.'], 422);
+        }
+
+        if (! self::canBeClosed($job)) {
+            return response()->json(['success' => false, 'message' => 'The technician has not saved the breakdown details yet. He must open the job, enter the details and tap Save — then it can be closed here.'], 422);
         }
 
         if (! $job->check_in_time) {
@@ -91,6 +108,55 @@ class JobCompletionController extends Controller
         return response()->json([
             'success' => true,
             'message' => ($job->job_code ?? 'Job') . ' marked as completed (finished ' . $end->format('d M, h:i A') . ').',
+        ]);
+    }
+
+    /** Rev 9: units to move a wrongly-entered job to (search by unit ID / unit no / project). */
+    public function unitOptions(Request $request, JobRecord $job)
+    {
+        $job->load('technician.supervisor');
+        abort_unless(self::canComplete(Auth::user(), $job->technician), 403);
+
+        $term = trim((string) $request->input('q'));
+        if (mb_strlen($term) < 2) {
+            return response()->json(['units' => []]);
+        }
+
+        $units = \App\Models\ElevatorUnit::with('contract:id,project_name,route_id', 'contract.route:id,route_no')
+            ->where('id', '!=', $job->elevator_unit_id)
+            ->where(fn ($q) => $q->where('identification_no', 'like', "%{$term}%")->orWhere('unit_number', 'like', "%{$term}%")
+                ->orWhereHas('contract', fn ($c) => $c->where('project_name', 'like', "%{$term}%")))
+            ->orderByRaw('identification_no = ? DESC', [$term])
+            ->limit(15)->get();
+
+        return response()->json(['units' => $units->map(fn ($u) => [
+            'id'      => $u->id,
+            'label'   => $u->identification_no . ($u->unit_number ? ' (' . $u->unit_number . ')' : ''),
+            'project' => optional($u->contract)->project_name,
+            'route'   => optional(optional($u->contract)->route)->route_no,
+        ])]);
+    }
+
+    /** Rev 9: move a job the technician recorded on the wrong unit to the correct one. */
+    public function changeUnit(Request $request, JobRecord $job)
+    {
+        $job->load('technician.supervisor', 'unit');
+        abort_unless(self::canComplete(Auth::user(), $job->technician), 403);
+
+        $data = $request->validate([
+            'elevator_unit_id' => ['required', 'exists:elevator_units,id'],
+            'reason'           => ['required', 'string', 'max:150'],
+        ], ['reason.required' => 'Please add a short note (e.g. "technician picked the wrong unit").']);
+
+        try {
+            $moved = \App\Services\JobUnitCorrection::move($job, \App\Models\ElevatorUnit::findOrFail($data['elevator_unit_id']), Auth::user(), $data['reason']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Moved to unit ' . optional($moved->unit)->identification_no . ' (' . optional($moved->contract)->project_name . '). The wrong unit keeps its planned visit.',
         ]);
     }
 

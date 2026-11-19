@@ -159,11 +159,11 @@ class InventoryController extends Controller
         abort_unless($this->canManage(), 403);
 
         $data = $request->validate([
-            'quantity'  => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'quantity'  => ['required', 'integer', 'min:1', 'max:9999999'],
             'unit_cost' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note'      => ['nullable', 'string', 'max:500'],
-        ], ['quantity.gt' => 'Quantity must be more than zero.']);
+        ], ['quantity.min' => 'Quantity must be at least 1.', 'quantity.integer' => 'Quantity must be a whole number.']);
 
         $tx = StockService::receive($item, (float) $data['quantity'], isset($data['unit_cost']) ? (float) $data['unit_cost'] : null,
             $data['reference'] ?? null, $data['note'] ?? null, Auth::user());
@@ -176,7 +176,7 @@ class InventoryController extends Controller
         abort_unless($this->canManage(), 403);
 
         $data = $request->validate([
-            'new_balance' => ['required', 'numeric', 'min:0', 'max:9999999'],
+            'new_balance' => ['required', 'integer', 'min:0', 'max:9999999'],
             'note'        => ['required', 'string', 'max:500'],
         ], ['note.required' => 'Please give the reason for the stock correction (e.g. "stock count 09 Nov").']);
 
@@ -189,6 +189,41 @@ class InventoryController extends Controller
         return response()->json(['success' => true, 'message' => $tx
             ? 'Stock corrected by ' . ($tx->quantity > 0 ? '+' : '') . qty($tx->quantity) . '. New stock: ' . qty($tx->balance_after) . '.'
             : 'Stock already matches — nothing changed.']);
+    }
+
+    /** Rev 9: Excel template for the bulk upload. */
+    public function template()
+    {
+        abort_unless($this->canManage(), 403);
+
+        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\InventoryTemplateExport(), 'store-items-template.xlsx');
+    }
+
+    /** Rev 9: upload many store items at once (new items, or more stock for existing Item Codes). */
+    public function import(Request $request)
+    {
+        abort_unless($this->canManage(), 403);
+
+        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:10240']],
+            ['file.required' => 'Choose the Excel file to upload.', 'file.mimes' => 'Upload an Excel (.xlsx / .xls) or CSV file.']);
+
+        $import = new \App\Imports\InventoryItemsImport(Auth::user());
+        try {
+            \Maatwebsite\Excel\Facades\Excel::import($import, $request->file('file'));
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => 'Could not read the file: ' . $e->getMessage()], 422);
+        }
+
+        $parts = [];
+        if ($import->created) $parts[] = "{$import->created} new item(s) added";
+        if ($import->updated) $parts[] = "{$import->updated} existing item(s) updated" . ($import->received ? " ({$import->received} with stock received)" : '');
+        $message = $parts ? implode(', ', $parts) . '.' : 'Nothing was imported.';
+
+        return response()->json([
+            'success'    => (bool) ($import->created || $import->updated),
+            'message'    => $message,
+            'row_errors' => $import->errors,
+        ], ($import->created || $import->updated) ? 200 : 422);
     }
 
     /** AJAX part search for the request form: shows what is available. */
@@ -272,8 +307,8 @@ class InventoryController extends Controller
             'part_number'    => ['nullable', 'string', 'max:100'],
             'unit'           => ['required', 'string', 'max:30'],
             'unit_cost'      => ['required', 'numeric', 'min:0', 'max:99999999'],
-            'min_stock'      => ['nullable', 'numeric', 'min:0', 'max:9999999'],
-            'opening_stock'  => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'min_stock'      => ['nullable', 'integer', 'min:0', 'max:9999999'],
+            'opening_stock'  => ['nullable', 'integer', 'min:0', 'max:9999999'],
             'store_location' => ['nullable', 'string', 'max:150'],
             'remarks'        => ['nullable', 'string', 'max:2000'],
             'is_active'      => ['nullable', 'boolean'],

@@ -4,8 +4,7 @@
     engineer or supervisor, or an admin / manager. Needs the timesheet-adjust-script partial on the page.
 --}}
 @php
-    $showBtn = $job->check_in_time
-        && in_array($job->status, \App\Http\Controllers\Admin\JobCompletionController::OPEN_STATUSES, true)
+    $showBtn = \App\Http\Controllers\Admin\JobCompletionController::canBeClosed($job)
         && auth()->check()
         && \App\Http\Controllers\Admin\JobCompletionController::canComplete(auth()->user(), $job->technician);
     $needsUnit = in_array($job->job_type, ['breakdown', 'repair'], true) && ! $job->parent_job_id && ! $job->unit_status_after;

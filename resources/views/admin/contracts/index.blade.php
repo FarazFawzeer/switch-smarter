@@ -394,7 +394,9 @@
         @endif
     </form>
 
-    {{-- Action buttons: own row, right-aligned, evenly spaced --}}
+    @php $canEditMaster = \App\Models\Contract::canEdit(auth()->user()); @endphp
+    {{-- Action buttons: own row, right-aligned, evenly spaced (Rev 9: editors only) --}}
+    @if ($canEditMaster)
     <div class="d-flex justify-content-end mb-3">
         <div class="ct-toolbar-actions">
             <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
@@ -410,6 +412,11 @@
             </a>
         </div>
     </div>
+    @else
+        <div class="alert alert-light border small d-flex align-items-center gap-2 mb-3">
+            <x-ui-icon name="eye" size="16" /> View only — projects and units are added and edited by the Super Admin, Admin or Manager.
+        </div>
+    @endif
 
     @if ($view === 'list')
         {{-- ===== LIST VIEW: one row per unit, full contract + unit detail ===== --}}
@@ -425,6 +432,7 @@
             'f_speed' => 'Speed', 'f_capacity' => 'Capacity', 'f_brand' => 'Brand', 'f_model' => 'Model',
             'created_from' => 'Created from', 'created_to' => 'Created to',
         ]" />
+        @if ($canEditMaster)
         <div class="ct-bulk-bar" id="bulkBar">
             <strong><span id="bulkCount">0</span> row(s) selected</strong>
             <button type="button" class="btn btn-sm btn-outline-danger" id="bulkDeleteUnits">
@@ -435,6 +443,7 @@
             </button>
             <button type="button" class="btn btn-sm btn-link text-muted" id="bulkClear">Clear selection</button>
         </div>
+        @endif
 
         <div class="card ct-stat-card">
             <div class="table-responsive">
@@ -478,7 +487,7 @@
                                 };
                             @endphp
                             <tr>
-                                <td><input type="checkbox" class="form-check-input row-select" value="{{ $unit->id }}"></td>
+                                <td>@if ($canEditMaster)<input type="checkbox" class="form-check-input row-select" value="{{ $unit->id }}">@endif</td>
                                 <td>{{ $units->firstItem() + $loop->index }}</td>
                                 <td class="fw-semibold">{{ $unit->identification_no }}</td>
                                 <td>{{ $unit->unit_number ?? '—' }}</td>
@@ -524,6 +533,7 @@
                                             <iconify-icon icon="solar:eye-outline"
                                                 style="font-size: 15px;"></iconify-icon>
                                         </a>
+                                        @if ($canEditMaster)
                                         <a href="{{ route('admin.contracts.edit', $unit->contract_id) }}"
                                             class="ct-icon-btn primary" title="Edit Contract">
                                             <iconify-icon icon="solar:pen-2-outline"
@@ -535,6 +545,7 @@
                                             <iconify-icon icon="solar:trash-bin-minimalistic-outline"
                                                 style="font-size: 15px;"></iconify-icon>
                                         </button>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -627,6 +638,7 @@
                                     style="background: {{ $s['bg'] }}; color: {{ $s['color'] }}; font-weight: 600; border: none;">
                                     View Details
                                 </a>
+                                @if ($canEditMaster)
                                 <div class="d-flex gap-2">
                                     <a href="{{ route('admin.contracts.edit', $contract->id) }}"
                                         class="ct-icon-btn primary" title="Edit">
@@ -639,6 +651,7 @@
                                             style="font-size: 16px;"></iconify-icon>
                                     </button>
                                 </div>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -650,8 +663,10 @@
                             <iconify-icon icon="solar:buildings-outline"
                                 style="font-size: 40px; opacity: 0.4;"></iconify-icon>
                             <p class="mb-2 mt-2">No projects yet.</p>
+                            @if ($canEditMaster)
                             <a href="{{ route('admin.contracts.create') }}" class="btn btn-primary btn-sm">Create your
                                 first project</a>
+                            @endif
                         </div>
                     </div>
                 </div>

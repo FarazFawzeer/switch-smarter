@@ -404,3 +404,25 @@ html[data-bs-theme="dark"] .swal2-title, html[data-bs-theme="dark"] .swal2-html-
 /* collapsed (icon-only) sidebar: headings become a thin divider */
 html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav .ss-menu-title { font-size: 0; padding: 0; margin: 10px 14px; height: 1px; background: rgba(255, 255, 255, 0.10); opacity: 1; }
 html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav .sub-navbar-nav { margin-left: 0; border-left: 0; }
+
+/* ---------- Technician work categories (Rev 9) ---------- */
+.wc-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.wc-pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.wc-ppm { background: rgba(46, 107, 216, 0.11); color: #2E6BD8; }
+.wc-breakdown { background: rgba(214, 69, 69, 0.10); color: #C23B3B; }
+.wc-repair { background: rgba(122, 79, 214, 0.11); color: #6B4FC4; }
+.wc-none { background: rgba(135, 146, 162, 0.14); color: #6c7684; }
+
+
+/* ---------- Notifications bell (Rev 9) ---------- */
+.ss-notify { width: 340px; max-height: 80vh; overflow-y: auto; }
+.ss-unread-count { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: #fff; background: #D64545; border-radius: 10px; padding: 1px 7px; vertical-align: 1px; }
+.ss-notify-link { border: 0; background: none; padding: 0; font-size: 12px; font-weight: 600; color: var(--ss-primary); }
+.ss-notify-msg { align-items: flex-start; }
+.ss-notify-msg strong { color: var(--ss-text); font-size: 13px; }
+.ss-notify-body { display: block; font-size: 12px; color: var(--ss-text-2); line-height: 1.35; margin-top: 1px; }
+.ss-notify-time { display: block; font-size: 11px; color: var(--ss-muted); margin-top: 3px; }
+.ss-notify-msg.is-unread { background: color-mix(in srgb, var(--ss-primary) 6%, var(--ss-surface)); }
+.ss-notify-msg.is-unread strong::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ss-primary); margin-left: 6px; vertical-align: 1px; }
+.ss-notify-all { display: block; text-align: center; padding: 9px; font-size: 12px; font-weight: 600; color: var(--ss-primary); border-bottom: 1px solid var(--ss-border); text-decoration: none; }
+.ss-notify-all:hover { background: var(--ss-surface-2); }

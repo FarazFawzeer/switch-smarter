@@ -18,17 +18,18 @@ class MonthlyMaintenanceController extends Controller
 
         $query = JobRecord::query()
             ->where('job_type', 'ppm')
+            ->whereNull('parent_job_id') // Rev 9: a joined technician's row is part of the same visit
             ->whereNotNull('elevator_unit_id') // orphan visits (unit deleted) are not real PPMs
             ->whereYear('scheduled_date', $year)
             ->whereMonth('scheduled_date', $month)
-            ->with(['contract:id,project_name,location,route_id,assigned_engineer_id', 'contract.route:id,route_no', 'contract.engineer:id,name', 'unit:id,identification_no,unit_number', 'technician:id,name,employee_id,supervisor_id', 'technician.supervisor:id,engineer_id']);
+            ->with(['contract:id,project_name,location,route_id,assigned_engineer_id', 'contract.route:id,route_no', 'contract.engineer:id,name', 'unit:id,identification_no,unit_number', 'technician:id,name,employee_id,supervisor_id', 'technician.supervisor:id,engineer_id', 'helpers.technician:id,name']);
 
         if ($request->filled('engineer_id')) {
             $query->whereHas('contract', fn ($q) => $q->where('assigned_engineer_id', $request->input('engineer_id')));
         }
 
         if ($request->filled('technician_id')) {
-            $query->where('assigned_technician_id', $request->input('technician_id'));
+            $query->involvingTechnician((int) $request->input('technician_id'));
         }
 
         if ($request->filled('route_id')) {

@@ -106,7 +106,7 @@
         </a>
         <a href="{{ route('technician.jobs.browse', ['status' => 'on_hold']) }}" class="th-stat-tile" style="background:#8792a2;">
             <div class="num">{{ $onHoldCount }}</div>
-            <div class="lbl">On Hold</div>
+            <div class="lbl">Saved</div>
         </a>
     </div>
 </div>
@@ -128,7 +128,7 @@
         // Today's jobs grouped by work status: what's in hand first, finished work last
         $statusGroups = [
             'in_progress' => ['Ongoing', 'ongoing', 'play-circle'],
-            'on_hold'     => ['On Hold', 'hold', 'pause-circle'],
+            'on_hold'     => ['Saved', 'hold', 'pause-circle'],
             'pending'     => ['Not Started', 'todo', 'clock'],
             'completed'   => ['Completed', 'done', 'check-circle'],
         ];

@@ -166,6 +166,18 @@
 
 {{-- Job list --}}
 <div class="card jt-card">
+<style>
+    .jt-row-open td { background: rgba(23, 162, 184, 0.08) !important; }
+    .jt-row-open td:first-child { box-shadow: inset 4px 0 0 #17A2B8; }
+    .jt-row-saved td { background: rgba(122, 111, 208, 0.09) !important; }
+    .jt-row-saved td:first-child { box-shadow: inset 4px 0 0 #7A6FD0; }
+    .jt-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ss-text-2, #56606f); margin: 0 0 8px; }
+    .jt-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+</style>
+<div class="jt-legend">
+    <span style="--c: #17A2B8;">In progress — still open on the technician's phone</span>
+    <span style="--c: #7A6FD0;">Work saved — not closed yet (close it from Timesheets)</span>
+</div>
     <div class="table-responsive">
         <table class="jt-table">
             <thead>
@@ -199,8 +211,10 @@
                             'on_hold' => ['Work Saved', '#7A6FD0'],
                         ];
                         [$statusLabel, $statusColor] = $isOverdue ? ['Overdue', '#D64545'] : ($statusMap[$job->status] ?? [ucfirst($job->status), '#8792a2']);
+                        // Rev 9: not closed yet → coloured row (in progress = still open on the phone, saved = waiting for the office to close)
+                        $openRowClass = $job->status === 'in_progress' ? 'jt-row-open' : ($job->status === 'on_hold' ? 'jt-row-saved' : '');
                     @endphp
-                    <tr>
+                    <tr class="{{ $openRowClass }}">
                         <td class="text-nowrap">
                             <a href="{{ route('admin.job-types.show', $job->id) }}" class="fw-semibold text-decoration-none">
                                 {{ $job->job_code ?? '—' }}
@@ -256,7 +270,6 @@
                         <td><span class="jt-pill" style="background:{{ $statusColor }};">{{ $statusLabel }}</span></td>
                         <td class="text-center text-nowrap">
                             <a href="{{ route('admin.job-types.show', $job->id) }}" class="btn btn-sm btn-outline-primary">View</a>
-                            <x-mark-complete-btn :job="$job" />
                         </td>
                     </tr>
                 @empty

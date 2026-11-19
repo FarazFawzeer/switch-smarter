@@ -51,7 +51,7 @@
     <div class="sc-intro">
         <iconify-icon icon="solar:info-circle-outline" style="font-size: 18px; flex-shrink:0;"></iconify-icon>
         <div>
-            Click <strong>Schedule PPM</strong> to assign a supervisor and technician for a project's route and set the first maintenance visit date.
+            Click <strong>Schedule PPM</strong> and pick the first visit date — the PPM technicians of the project's route (set in Team) do the visits.
             The visit then repeats every month automatically until the contract ends.
         </div>
     </div>
@@ -133,9 +133,32 @@
     @if($view === 'calendar' && ! $needsRoute)
         {{-- ===== CALENDAR VIEW ===== --}}
         @php
-            $pillColors = ['#DCEFDA', '#DCEEF7', '#F7E9D9', '#F3DCEF', '#DCEEF0', '#EFEBDC', '#E3DCF7'];
-            $pillTextColors = ['#2E7D4F', '#1F6FA6', '#B5730A', '#8E3D8E', '#1F7A82', '#8A7A1F', '#5A3FA0'];
+            // Rev 9: one colour per ROUTE (R01 green, R02 pink, …) so routes are easy to tell apart
+            $routePalette = [
+                ['#D9F0DF', '#1E7A45'], ['#F9DDEB', '#A8306B'], ['#DCE9FB', '#2457A8'], ['#FCE7D2', '#A75A0C'],
+                ['#E6DEFA', '#5B3FB0'], ['#D5F1F1', '#16767A'], ['#F8F0C9', '#83700F'], ['#F8DADA', '#A83232'],
+                ['#DEE3F7', '#3B4A9C'], ['#E6F4D2', '#4E7A12'], ['#EEE2D6', '#7A5230'], ['#D6EEF8', '#17698C'],
+            ];
+            $routeOrder = $routes->sortBy('route_no', SORT_NATURAL)->pluck('id')->values();
+            $routeColor = function ($routeId) use ($routePalette, $routeOrder) {
+                $i = $routeOrder->search($routeId);
+                return $i === false ? ['#ECEFF3', '#56606f'] : $routePalette[$i % count($routePalette)];
+            };
+            $monthRouteIds = collect($calendarWeeks)->flatten(1)->pluck('jobs')->flatten()->pluck('contract.route_id')->filter()->unique();
         @endphp
+        @if ($monthRouteIds->isNotEmpty())
+            <div class="sc-route-legend mb-2">
+                @foreach ($routes->whereIn('id', $monthRouteIds)->sortBy('route_no', SORT_NATURAL) as $legendRoute)
+                    @php [$lbg, $lfg] = $routeColor($legendRoute->id); @endphp
+                    <span class="sc-route-key" style="background: {{ $lbg }}; color: {{ $lfg }};"><i style="background: {{ $lfg }};"></i>{{ $legendRoute->route_no }}</span>
+                @endforeach
+            </div>
+            <style>
+                .sc-route-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+                .sc-route-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+                .sc-route-key i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+            </style>
+        @endif
         <div class="card sc-cal-card">
             <div class="sc-cal-grid">
                 @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $dayName)
@@ -150,12 +173,10 @@
                             <span class="sc-cal-daynum {{ $day['isToday'] ? 'today' : '' }}">{{ $day['date']->day }}</span>
 
                             @foreach($day['jobs']->take(3) as $i => $job)
-                                @php
-                                    $colorIndex = $job->contract_id % count($pillColors);
-                                @endphp
+                                @php [$pillBg, $pillFg] = $routeColor(optional($job->contract)->route_id); @endphp
                                 <a href="{{ route('admin.scheduling.show', $job->contract_id) }}?unit_id={{ $job->elevator_unit_id }}"
-                                    class="sc-cal-pill {{ $job->warnings ? 'has-warn' : '' }}" style="background:{{ $pillColors[$colorIndex] }}; color:{{ $pillTextColors[$colorIndex] }};"
-                                    title="{{ optional($job->unit)->identification_no }}{{ optional($job->unit)->unit_number ? ' (' . $job->unit->unit_number . ')' : '' }} — {{ optional($job->contract)->project_name }} — {{ optional($job->technician)->name ?? 'Unassigned' }}{{ $job->warnings ? ' — ⚠ ' . implode(', ', $job->warnings) : '' }}">
+                                    class="sc-cal-pill {{ $job->warnings ? 'has-warn' : '' }}" style="background:{{ $pillBg }}; color:{{ $pillFg }};"
+                                    title="{{ optional($job->unit)->identification_no }}{{ optional($job->unit)->unit_number ? ' (' . $job->unit->unit_number . ')' : '' }} — {{ optional($job->contract)->project_name }} — {{ optional(optional($job->contract)->route)->route_no }} — {{ $job->technicianLabel() }}{{ $job->warnings ? ' — ⚠ ' . implode(', ', $job->warnings) : '' }}">
                                     @if ($job->warnings)<span class="sc-warn-dot">!</span>@endif{{ optional($job->unit)->identification_no }}
                                 </a>
                             @endforeach
@@ -184,7 +205,7 @@
             $engineerOptions = $engineers->pluck('name', 'id')->all();
             $supervisorOptions = $supervisors->pluck('name', 'id')->all();
             $technicianOptions = $technicians->pluck('name', 'id')->all();
-            $scheduledOptions = ['yes' => 'Fully Scheduled', 'partial' => 'Partially Scheduled', 'no' => 'Not Scheduled'];
+            $scheduledOptions = ['yes' => 'Fully Scheduled', 'partial' => 'Partially Scheduled', 'no' => 'Not Scheduled', 'pending' => 'Needs scheduling'];
         @endphp
         <form method="GET" action="{{ route('admin.scheduling.index') }}" id="filterForm">
             <input type="hidden" name="view" value="list">

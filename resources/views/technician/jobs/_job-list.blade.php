@@ -6,7 +6,7 @@
             'completed'   => ['#2E9E5B', 'Completed'],
             'in_progress' => ['#17A2B8', 'In Progress'],
             'pending'     => ['#F0A202', 'Pending'],
-            'on_hold'     => ['#8792a2', 'On Hold'],
+            'on_hold'     => ['#7A6FD0', 'Saved'],
         ];
         $isOverdue = $job->status === 'pending' && $job->scheduled_date->isPast();
         [$statusColor, $statusLabel] = $isOverdue ? ['#D64545', 'Overdue'] : ($statusMap[$job->status] ?? ['#8792a2', ucfirst($job->status)]);

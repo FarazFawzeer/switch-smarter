@@ -256,13 +256,13 @@ class AdminJobTypeController extends Controller
      */
     public function techniciansForContract(\App\Models\Contract $contract)
     {
-        // the route's own technicians, plus the Breakdown & Repair team (they cover every route)
+        // the route's own technicians, plus the Repair team (no fixed route — they cover every route)
         $routeTechnicians = $contract->route ? $contract->route->technicians() : collect();
-        $breakdownTeam = User::where('type', 'Technician')->where('work_category', 'breakdown')
+        $repairTeam = User::where('type', 'Technician')->whereRaw('FIND_IN_SET(?, work_category)', ['repair'])
             ->whereNotIn('id', $routeTechnicians->pluck('id'))->orderBy('name')->get(['id', 'name']);
 
         $technicians = $routeTechnicians->map(fn($t) => ['id' => $t->id, 'name' => $t->name])
-            ->concat($breakdownTeam->map(fn($t) => ['id' => $t->id, 'name' => $t->name . ' (Breakdown team)']))
+            ->concat($repairTeam->map(fn($t) => ['id' => $t->id, 'name' => $t->name . ' (Repair team)']))
             ->values();
 
         return response()->json(['technicians' => $technicians]);

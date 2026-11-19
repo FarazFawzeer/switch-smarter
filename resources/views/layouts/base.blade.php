@@ -4,14 +4,23 @@
 <head>
     @include('layouts.partials/title-meta')
 
-    @include('layouts.partials/head-css')
+    @hasSection('lite')
+        {{-- Rev 9: low-data pages (login) — technicians often sign in on weak mobile data --}}
+        @include('layouts.partials.tech-head')
+    @else
+        @include('layouts.partials/head-css')
+    @endif
 </head>
 
 <body @yield('body-attribuet')>
 
     @yield('content')
 
-    @include('layouts.partials/vendor-scripts')
+    @hasSection('lite')
+        @yield('scripts')
+    @else
+        @include('layouts.partials/vendor-scripts')
+    @endif
 
 </body>
 

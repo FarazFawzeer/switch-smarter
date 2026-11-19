@@ -9,7 +9,7 @@
             'pending'     => ['Pending', '#F0A202', $statusCounts['pending'] ?? 0],
             'in_progress' => ['In Progress', '#2E86DE', $statusCounts['in_progress'] ?? 0],
             'completed'   => ['Completed', '#2E9E5B', $statusCounts['completed'] ?? 0],
-            'on_hold'     => ['On Hold', '#8792a2', $statusCounts['on_hold'] ?? 0],
+            'on_hold'     => ['Saved', '#7A6FD0', $statusCounts['on_hold'] ?? 0],
         ];
     @endphp
 

@@ -20,6 +20,9 @@ class ContractsMasterListImport implements ToCollection, WithHeadingRow
     /** @var string[] One line per row that was skipped, with the reason */
     public array $errors = [];
 
+    /** @var Contract[] Projects created by this import (for notifications) */
+    public array $newContracts = [];
+
     /** Header row is row 1, so the first data row is row 2 */
     private int $rowOffset = 2;
 
@@ -35,6 +38,7 @@ class ContractsMasterListImport implements ToCollection, WithHeadingRow
             $location     = trim((string) ($row['location'] ?? ''));
             $unitId       = trim((string) ($row['unit_id'] ?? ''));
             $engineerName = trim((string) ($row['engineer_name'] ?? ''));
+            $routeNo      = trim((string) ($row['route_no'] ?? ''));
             $startDate    = $this->parseDate($row['contract_start_date'] ?? null);
             $endDate      = $this->parseDate($row['contract_end_date'] ?? null);
 
@@ -51,6 +55,7 @@ class ContractsMasterListImport implements ToCollection, WithHeadingRow
             if ($startDate && $endDate && $endDate->lt($startDate)) $rowErrors[] = 'Contract End Date must be after Start Date';
             if ($unitId === '') $rowErrors[] = 'Unit ID is required';
             if ($engineerName === '') $rowErrors[] = 'Engineer Name is required';
+            if ($routeNo === '') $rowErrors[] = 'Route No is required (PPM is planned by route)';
 
             $engineer = null;
             if ($engineerName !== '') {
@@ -78,7 +83,7 @@ class ContractsMasterListImport implements ToCollection, WithHeadingRow
                     'location'            => $location,
                     'contract_start_date' => $startDate,
                     'contract_end_date'   => $endDate,
-                    'route_no'            => trim((string) ($row['route_no'] ?? '')),
+                    'route_no'            => $routeNo,
                     'engineer_id'         => $engineer->id,
                     'units'               => [],
                 ];
@@ -104,11 +109,40 @@ class ContractsMasterListImport implements ToCollection, WithHeadingRow
         DB::transaction(function () use ($groups, $order) {
             foreach ($order as $key) {
                 $group = $groups[$key];
+                $routeId = Route::firstOrCreate(['route_no' => $group['route_no']])->id;
 
-                $routeId = null;
-                if ($group['route_no'] !== '') {
-                    $route = Route::firstOrCreate(['route_no' => $group['route_no']]);
-                    $routeId = $route->id;
+                // Rev 9: the same project uploaded again (e.g. more units later) is ONE project —
+                // add the new units to it instead of creating a second project.
+                $existing = Contract::whereRaw('LOWER(TRIM(project_name)) = ?', [strtolower($group['project_name'])])
+                    ->whereRaw('LOWER(TRIM(location)) = ?', [strtolower($group['location'])])
+                    ->orderByRaw("status = 'active' DESC")->orderBy('id')
+                    ->first();
+
+                if ($existing) {
+                    $have = $existing->elevatorUnits()->pluck('identification_no')->map(fn ($v) => strtolower(trim($v)))->all();
+                    $added = 0;
+                    $skipped = [];
+                    foreach ($group['units'] as $unit) {
+                        if (in_array(strtolower($unit['identification_no']), $have, true)) {
+                            $skipped[] = $unit['identification_no'];
+                            continue;
+                        }
+                        $unit['custom_fields'] = [];
+                        $existing->elevatorUnits()->create($unit);
+                        $have[] = strtolower($unit['identification_no']);
+                        $added++;
+                    }
+                    $existing->update([
+                        'number_of_elevators' => $existing->elevatorUnits()->count(),
+                        'route_id'            => $existing->route_id ?: $routeId,
+                    ]);
+
+                    $line = $existing->project_name . ' (' . $existing->contract_number . ') — ' . $added . ' unit(s) added to the existing project';
+                    if ($skipped) {
+                        $line .= ', ' . count($skipped) . ' already there (' . implode(', ', array_slice($skipped, 0, 5)) . (count($skipped) > 5 ? '…' : '') . ')';
+                    }
+                    $this->createdContracts[] = $line;
+                    continue;
                 }
 
                 $contract = Contract::create([
@@ -131,6 +165,7 @@ class ContractsMasterListImport implements ToCollection, WithHeadingRow
                     $contract->elevatorUnits()->create($unit);
                 }
 
+                $this->newContracts[] = $contract;
                 $this->createdContracts[] = $contract->project_name . ' (' . $contract->contract_number . ') — ' . count($group['units']) . ' unit(s)';
             }
         });

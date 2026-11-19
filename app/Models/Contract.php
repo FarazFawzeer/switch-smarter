@@ -10,6 +10,27 @@ use Carbon\Carbon;
 
 class Contract extends Model
 {
+    /** Rev 9: only these roles add / edit / delete projects and units. Engineers & Supervisors view only. */
+    public const EDIT_ROLES = ['Super Admin', 'Admin', 'Manager'];
+
+    /** Units with a PPM visit PLANNED by the office (not a PPM a technician started on his own). */
+    public const PLANNED_UNITS_SQL = "(SELECT COUNT(DISTINCT j.elevator_unit_id) FROM jobs_records j
+        WHERE j.contract_id = contracts.id AND j.job_type = 'ppm' AND j.elevator_unit_id IS NOT NULL AND j.parent_job_id IS NULL
+          AND (j.schedule_batch IS NOT NULL OR j.assigned_by IS NULL
+               OR NOT EXISTS (SELECT 1 FROM users ab WHERE ab.id = j.assigned_by AND ab.type = 'Technician')))";
+
+    /** Rev 9: active projects with units that still need a PPM schedule ("action bar" alert). */
+    public function scopeNeedsPpmSchedule(Builder $query): Builder
+    {
+        return $query->where('status', 'active')
+            ->whereRaw('(SELECT COUNT(*) FROM elevator_units u WHERE u.contract_id = contracts.id) > ' . self::PLANNED_UNITS_SQL);
+    }
+
+    public static function canEdit(?User $user): bool
+    {
+        return $user && in_array($user->type, self::EDIT_ROLES, true);
+    }
+
     protected $fillable = [
         'project_name',
         'project_type',
@@ -103,7 +124,10 @@ class Contract extends Model
     {
         return match ($user->type) {
             'Engineer'   => $query->where('assigned_engineer_id', $user->id),
-            'Supervisor' => $query->where('assigned_supervisor_id', $user->id),
+            'Supervisor' => $query->where(fn ($q) => $q->where('assigned_supervisor_id', $user->id)
+                ->orWhereIn('route_id', fn ($r) => $r->select('route_id')->from('route_user')->where('user_id', $user->id))
+                ->orWhereIn('route_id', fn ($r) => $r->select('ru.route_id')->from('route_user as ru')
+                    ->join('users as t', 't.id', '=', 'ru.user_id')->where('t.supervisor_id', $user->id))),
             default      => $query,
         };
     }

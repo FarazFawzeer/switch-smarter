@@ -115,5 +115,63 @@
                 });
             });
 
+            // ===== Change unit (Rev 9): the technician recorded the work on the wrong unit =====
+            document.querySelectorAll('.change-unit-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const d = this.dataset;
+                    let picked = null, timer = null;
+                    Swal.fire({
+                        title: 'Move to the correct unit',
+                        html: `<p class="small text-muted mb-2">Now on: <strong>${esc(d.current)}</strong></p>
+                            <div class="text-start">
+                                <label class="form-label small mb-1">Correct unit (type unit ID, unit no or project)</label>
+                                <input type="search" id="cuSearch" class="form-control mb-1" autocomplete="off" placeholder="e.g. 10850">
+                                <div id="cuResults" class="list-group mb-2" style="max-height:220px; overflow:auto;"></div>
+                                <label class="form-label small mb-1">Note</label>
+                                <input type="text" id="cuReason" class="form-control" maxlength="150" placeholder="e.g. Technician picked the wrong unit">
+                                <div class="small text-muted mt-2">The wrong unit keeps its planned PPM visit; the correct unit's unstarted visit for that month is replaced by this work.</div>
+                            </div>`,
+                        showCancelButton: true,
+                        confirmButtonText: 'Move job',
+                        didOpen: () => {
+                            const input = document.getElementById('cuSearch');
+                            const box = document.getElementById('cuResults');
+                            input.addEventListener('input', () => {
+                                clearTimeout(timer);
+                                picked = null;
+                                timer = setTimeout(() => {
+                                    if (input.value.trim().length < 2) { box.innerHTML = ''; return; }
+                                    fetch(d.search + '?q=' + encodeURIComponent(input.value.trim()), { headers: { 'Accept': 'application/json' } })
+                                        .then(r => r.json()).then(data => {
+                                            box.innerHTML = (data.units || []).map(u => `<button type="button" class="list-group-item list-group-item-action py-2" data-id="${u.id}">
+                                                <strong>${esc(u.label)}</strong> <span class="text-muted small">— ${esc(u.project || '')}${u.route ? ' · ' + esc(u.route) : ''}</span></button>`).join('')
+                                                || '<div class="small text-muted p-2">No unit found.</div>';
+                                            box.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
+                                                box.querySelectorAll('.active').forEach(a => a.classList.remove('active'));
+                                                b.classList.add('active');
+                                                picked = b.dataset.id;
+                                            }));
+                                        });
+                                }, 250);
+                            });
+                            input.focus();
+                        },
+                        preConfirm: () => {
+                            const reason = document.getElementById('cuReason').value.trim();
+                            if (!picked) { Swal.showValidationMessage('Pick the correct unit from the list.'); return false; }
+                            if (!reason) { Swal.showValidationMessage('Please add a short note.'); return false; }
+                            return fetch(d.url, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+                                body: JSON.stringify({ elevator_unit_id: picked, reason })
+                            }).then(r => r.json()).then(data => {
+                                if (!data.success) { Swal.showValidationMessage(data.message || 'Could not move the job.'); return false; }
+                                return data;
+                            }).catch(() => { Swal.showValidationMessage('No connection — please try again.'); return false; });
+                        }
+                    }).then(r => { if (r.isConfirmed && r.value) Swal.fire('Moved', r.value.message, 'success').then(() => location.reload()); });
+                });
+            });
+
     });
 </script>

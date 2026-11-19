@@ -65,6 +65,9 @@
                         style="width: 96px; height: 96px; object-fit: cover;">
                     <h5 class="mb-1 d-flex align-items-center justify-content-center"><x-role-bar :type="$team->type" height="20" />{{ $team->name }}</h5>
                     <span class="tm-role-pill mb-3" style="background: {{ $roleColor }};">{{ $team->type }}</span>
+                    @if ($team->type === 'Technician')
+                        <div class="mt-2"><x-work-cats :user="$team" /></div>
+                    @endif
 
                     <div class="text-start mt-3">
                         <div class="mb-2">

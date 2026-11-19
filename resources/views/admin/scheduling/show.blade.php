@@ -262,7 +262,7 @@
                                         </div>
                                     @endif
                                 </td>
-                                <td>{{ optional($job->technician)->name ?? 'Unassigned' }}</td>
+                                <td>{{ $job->technicianLabel() }}</td>
                                 <td>
                                     @php
                                         $statusClass = match ($job->status) {

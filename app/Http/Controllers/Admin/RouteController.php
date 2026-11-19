@@ -9,8 +9,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-class RouteController extends Controller
+class RouteController extends Controller implements \Illuminate\Routing\Controllers\HasMiddleware
 {
+    /** Rev 9: creating / deleting routes is for the Master List editors only. */
+    public static function middleware(): array
+    {
+        return [new \Illuminate\Routing\Controllers\Middleware('role:' . implode(',', \App\Models\Contract::EDIT_ROLES), except: ['index'])];
+    }
+
     /**
      * All routes with how many projects use each one (for the Manage Routes modal).
      */

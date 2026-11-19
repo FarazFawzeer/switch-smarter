@@ -22,7 +22,7 @@
                 html: `<p class="small text-muted mb-3">${esc(d.name)}</p>
                     <div class="text-start">
                         <label class="form-label small mb-1">Quantity received (${esc(d.unit)})</label>
-                        <input type="number" id="rcQty" class="form-control mb-2" min="0" step="0.01">
+                        <input type="number" id="rcQty" class="form-control mb-2" min="1" step="1" inputmode="numeric">
                         <label class="form-label small mb-1">Unit cost <span class="text-muted">(leave as is if unchanged)</span></label>
                         <input type="number" id="rcCost" class="form-control mb-2" min="0" step="0.01" value="${esc(d.cost)}">
                         <label class="form-label small mb-1">Reference <span class="text-muted">(GRN / PO / invoice no.)</span></label>
@@ -53,7 +53,7 @@
                 html: `<p class="small text-muted mb-3">${esc(d.name)} — system stock <strong>${esc(d.stock)} ${esc(d.unit)}</strong></p>
                     <div class="text-start">
                         <label class="form-label small mb-1">Actual quantity in the store (${esc(d.unit)})</label>
-                        <input type="number" id="adjQty" class="form-control mb-2" min="0" step="0.01" value="${esc(d.stock)}">
+                        <input type="number" id="adjQty" class="form-control mb-2" min="0" step="1" inputmode="numeric" value="${esc(d.stock)}">
                         <label class="form-label small mb-1">Reason</label>
                         <input type="text" id="adjNote" class="form-control" maxlength="500" placeholder="e.g. Stock count 09 Nov — 1 damaged">
                     </div>`,

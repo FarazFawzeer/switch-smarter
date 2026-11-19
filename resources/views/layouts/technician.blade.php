@@ -4,7 +4,8 @@
 <head>
     @include('layouts.partials/title-meta')
 
-    @include('layouts.partials/head-css')
+    {{-- Rev 9: low-data head — one small stylesheet, no web fonts / icon fonts / CDN scripts --}}
+    @include('layouts.partials.tech-head')
 </head>
 
 <body class="technician-app">
@@ -26,8 +27,8 @@
 
     </div>
 
-    @include('layouts.partials/vendor-scripts')
-
+    {{-- Rev 9: no template JavaScript bundle (the technician pages don't use it) --}}
+    @yield('scripts')
     @stack('scripts')
 
 </body>

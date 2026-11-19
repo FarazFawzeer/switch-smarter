@@ -318,7 +318,13 @@
                 </div>
             @endif
 
-            <x-mark-complete-btn :job="$job" :small="false" class="w-100 mb-2" />
+            @if (in_array($job->status, ['in_progress', 'on_hold'], true))
+                <div class="alert alert-light border small mb-2">
+                    {{ $job->status === 'on_hold' ? 'The technician saved this job.' : 'This job is still open on the technician\'s phone.' }}
+                    It is closed from <a href="{{ route('admin.tracking.index', ['technician_id' => $job->assigned_technician_id]) }}">Timesheets</a>
+                    (enter the end time){{ $job->status === 'in_progress' && in_array($job->job_type, ['breakdown', 'repair']) ? ' once the technician has saved the details' : '' }}.
+                </div>
+            @endif
             <a href="{{ route($backRoute) }}" class="btn btn-secondary w-100">
                 <iconify-icon icon="solar:arrow-left-outline"></iconify-icon> Back to {{ $label }} List
             </a>

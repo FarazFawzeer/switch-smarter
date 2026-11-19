@@ -56,7 +56,7 @@ class TeamController extends Controller
                 $query->where('type', $request->input('type'));
             }
             if ($request->filled('work_category')) {
-                $query->whereIn('type', ['Supervisor', 'Technician'])->where('work_category', $request->input('work_category'));
+                $query->where('type', 'Technician')->whereRaw('FIND_IN_SET(?, work_category)', [$request->input('work_category')]);
             }
             if ($request->filled('reports_to')) {
                 $boss = $request->input('reports_to');
@@ -144,31 +144,46 @@ class TeamController extends Controller
     {
         $validator = $this->validateTeamMember($request);
 
-        $routeIds = array_filter($request->input('routes', []));
-        $newRouteNo = trim($request->input('new_route_no', ''));
+        $routeIds = array_values(array_filter($request->input('routes', [])));
+        $newRouteNo = trim((string) $request->input('new_route_no', ''));
+        $routeCount = count($routeIds) + ($newRouteNo !== '' ? 1 : 0);
+        $isTechnician = $request->input('type') === 'Technician';
+        $categories = $isTechnician ? User::normalizeWorkCategories($request->input('work_category', [])) : null;
 
-        if ($newRouteNo !== '') {
-            $newRoute = RouteModel::firstOrCreate(['route_no' => $newRouteNo]);
-            $routeIds[] = $newRoute->id;
-        }
-
-        if ($request->input('type') === 'Technician' && count($routeIds) > 1) {
-            $validator->errors()->add('routes', 'A technician can only be assigned one route.');
-        }
+        // Rev 9: run every check first, so a route is never created for a form that fails
+        $validator->after(function ($v) use ($isTechnician, $categories, $routeCount) {
+            if (! $isTechnician) {
+                return;
+            }
+            if (! $categories) {
+                $v->errors()->add('work_category', 'Select the technician\'s work category (PPM, Breakdown and/or Repair).');
+            }
+            if ($routeCount > 1) {
+                $v->errors()->add('routes', 'A technician can only be assigned one route.');
+            }
+            if ($categories && str_contains($categories, 'ppm') && $routeCount === 0) {
+                $v->errors()->add('routes', 'A PPM technician must have a route. Select the route (or untick PPM for Breakdown / Repair only).');
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
+                'message' => 'Please correct the highlighted fields.',
                 'errors'  => $validator->errors()
             ], 422);
+        }
+
+        if ($newRouteNo !== '') {
+            $routeIds[] = RouteModel::firstOrCreate(['route_no' => $newRouteNo])->id;
         }
 
         $data = $request->only(['name', 'employee_id', 'email', 'contact_no', 'type', 'engineer_id', 'supervisor_id']);
 
         // Shift only applies to Technicians — ignore it for other roles even if sent
         $data['shift_id'] = $request->input('type') === 'Technician' ? $request->input('shift_id') : null;
-        $data['work_category'] = in_array($request->input('type'), ['Technician', 'Supervisor'], true)
-            ? $request->input('work_category', 'both') : 'both';
+        // Rev 9: technicians only; supervisors and others have no work category
+        $data['work_category'] = $categories;
 
         $data['password'] = Hash::make($request->password);
 
@@ -189,10 +204,12 @@ class TeamController extends Controller
             return $user;
         });
 
+        \App\Services\SystemNotifier::teamMemberAdded($user);
+
         return response()->json([
             'success' => true,
-            'message' => 'Team member created successfully!',
-            'user'    => $user,
+            'message'  => 'Team member created successfully!',
+            'redirect' => route('admin.team.show', $user->id),
         ]);
     }
 
@@ -216,31 +233,46 @@ class TeamController extends Controller
     {
         $validator = $this->validateTeamMember($request, $team->id);
 
-        $routeIds = array_filter($request->input('routes', []));
-        $newRouteNo = trim($request->input('new_route_no', ''));
+        $routeIds = array_values(array_filter($request->input('routes', [])));
+        $newRouteNo = trim((string) $request->input('new_route_no', ''));
+        $routeCount = count($routeIds) + ($newRouteNo !== '' ? 1 : 0);
+        $isTechnician = $request->input('type') === 'Technician';
+        $categories = $isTechnician ? User::normalizeWorkCategories($request->input('work_category', [])) : null;
 
-        if ($newRouteNo !== '') {
-            $newRoute = RouteModel::firstOrCreate(['route_no' => $newRouteNo]);
-            $routeIds[] = $newRoute->id;
-        }
-
-        if ($request->input('type') === 'Technician' && count($routeIds) > 1) {
-            $validator->errors()->add('routes', 'A technician can only be assigned one route.');
-        }
+        // Rev 9: run every check first, so a route is never created for a form that fails
+        $validator->after(function ($v) use ($isTechnician, $categories, $routeCount) {
+            if (! $isTechnician) {
+                return;
+            }
+            if (! $categories) {
+                $v->errors()->add('work_category', 'Select the technician\'s work category (PPM, Breakdown and/or Repair).');
+            }
+            if ($routeCount > 1) {
+                $v->errors()->add('routes', 'A technician can only be assigned one route.');
+            }
+            if ($categories && str_contains($categories, 'ppm') && $routeCount === 0) {
+                $v->errors()->add('routes', 'A PPM technician must have a route. Select the route (or untick PPM for Breakdown / Repair only).');
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
+                'message' => 'Please correct the highlighted fields.',
                 'errors'  => $validator->errors()
             ], 422);
+        }
+
+        if ($newRouteNo !== '') {
+            $routeIds[] = RouteModel::firstOrCreate(['route_no' => $newRouteNo])->id;
         }
 
         $data = $request->only(['name', 'employee_id', 'email', 'contact_no', 'type', 'engineer_id', 'supervisor_id']);
 
         // Shift only applies to Technicians — clear it if the role was changed away from Technician
         $data['shift_id'] = $request->input('type') === 'Technician' ? $request->input('shift_id') : null;
-        $data['work_category'] = in_array($request->input('type'), ['Technician', 'Supervisor'], true)
-            ? $request->input('work_category', 'both') : 'both';
+        // Rev 9: technicians only; supervisors and others have no work category
+        $data['work_category'] = $categories;
 
         if ($request->hasFile('image_path')) {
             if ($team->image_path) {
@@ -328,7 +360,8 @@ class TeamController extends Controller
                 'required_if:type,Technician',
                 Rule::exists('shifts', 'id'),
             ],
-            'work_category' => ['nullable', Rule::in(array_keys(User::WORK_CATEGORIES))],
+            'work_category'   => ['nullable', 'array'],
+            'work_category.*' => [Rule::in(array_keys(User::WORK_CATEGORIES))],
             'image_path'    => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
 
             'routes'        => ['nullable', 'array'],

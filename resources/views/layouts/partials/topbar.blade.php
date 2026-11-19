@@ -10,7 +10,14 @@
     $topMrPending = in_array($topType, \App\Models\MaterialRequest::APPROVER_ROLES, true) ? \App\Models\MaterialRequest::where('status', 'pending')->count() : 0;
     $topMrToIssue = in_array($topType, \App\Models\MaterialRequest::ISSUER_ROLES, true) ? \App\Models\MaterialRequest::where('status', 'approved')->count() : 0;
     $topLowStock = in_array($topType, ['Storekeeper', 'Super Admin', 'Admin'], true) ? \App\Models\InventoryItem::lowStock()->count() : 0;
-    $topAlerts = ($topStoreOnly ? 0 : $topShutdown + $topLeave) + $topMrPending + $topMrToIssue + $topLowStock;
+    // Rev 9: projects still waiting for a PPM schedule (an engineer sees his own; office roles see all)
+    $topToSchedule = in_array($topType, ['Super Admin', 'Admin', 'Manager', 'Engineer', 'Supervisor'], true)
+        ? \App\Models\Contract::needsPpmSchedule()->when(in_array($topType, ['Engineer', 'Supervisor'], true), fn ($q) => $q->visibleTo($topUser))->count()
+        : 0;
+    // Rev 9: personal notifications (new team members, new projects …)
+    $topUnread = $topUser ? $topUser->unreadNotifications()->count() : 0;
+    $topRecent = $topUser ? $topUser->notifications()->latest()->limit(6)->get() : collect();
+    $topAlerts = ($topStoreOnly ? 0 : $topShutdown + $topLeave + $topToSchedule) + $topMrPending + $topMrToIssue + $topLowStock + $topUnread;
     $topAvatar = user_avatar($topUser?->image_path);
 @endphp
 
@@ -49,7 +56,35 @@
                         @endif
                     </button>
                     <div class="dropdown-menu dropdown-menu-end ss-notify">
-                        <div class="ss-notify-head">Notifications</div>
+                        <div class="ss-notify-head d-flex justify-content-between align-items-center">
+                            <span>Notifications @if ($topUnread)<span class="ss-unread-count">{{ $topUnread }} new</span>@endif</span>
+                            @if ($topUnread)
+                                <form method="POST" action="{{ route('admin.notifications.read-all') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="ss-notify-link">Mark all read</button>
+                                </form>
+                            @endif
+                        </div>
+                        @foreach ($topRecent as $note)
+                            @php $nd = $note->data; @endphp
+                            <a class="ss-notify-item ss-notify-msg {{ $note->read_at ? '' : 'is-unread' }}" href="{{ route('admin.notifications.open', $note->id) }}">
+                                <span class="ss-notify-icon" style="--c:{{ ($nd['kind'] ?? '') === 'project' ? '#2E6BD8' : '#1E9E74' }};"><x-ui-icon :name="$nd['icon'] ?? 'bell'" size="16" /></span>
+                                <span class="min-w-0">
+                                    <strong class="d-block">{{ $nd['title'] ?? 'Notification' }}</strong>
+                                    <span class="ss-notify-body">{{ $nd['body'] ?? '' }}</span>
+                                    <span class="ss-notify-time">{{ $note->created_at->diffForHumans() }}</span>
+                                </span>
+                            </a>
+                        @endforeach
+                        @if ($topRecent->isNotEmpty())
+                            <a class="ss-notify-all" href="{{ route('admin.notifications.index') }}">See all notifications</a>
+                        @endif
+                        @if ($topToSchedule > 0 && ! $topStoreOnly)
+                            <a class="ss-notify-item" href="{{ route('admin.scheduling.index', ['route_id' => 'all', 'scheduled' => 'pending']) }}">
+                                <span class="ss-notify-icon" style="--c:#2E6BD8;"><x-ui-icon name="calendar" size="16" /></span>
+                                <span><strong>{{ $topToSchedule }}</strong> project{{ $topToSchedule === 1 ? '' : 's' }} waiting for a PPM schedule</span>
+                            </a>
+                        @endif
                         @if ($topMrPending > 0)
                             <a class="ss-notify-item" href="{{ route('admin.stores.requests.index', ['status' => 'pending']) }}">
                                 <span class="ss-notify-icon" style="--c:#2E6BD8;"><x-ui-icon name="file-text" size="16" /></span>

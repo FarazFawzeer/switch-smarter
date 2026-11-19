@@ -31,12 +31,10 @@ if (! function_exists('user_avatar')) {
     }
 }
 if (! function_exists('qty')) {
-    /** Stock quantity without needless decimals: 5.00 → "5", 2.50 → "2.5". */
+    /** Stock quantity as a whole number (Rev 9): 5.00 → "5", 1,250 → "1,250". */
     function qty($value): string
     {
-        $formatted = number_format((float) $value, 2, '.', ',');
-
-        return str_contains($formatted, '.') ? rtrim(rtrim($formatted, '0'), '.') : $formatted;
+        return number_format(round((float) $value), 0, '.', ',');
     }
 }
 

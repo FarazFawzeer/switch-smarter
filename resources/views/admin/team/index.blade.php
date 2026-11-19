@@ -344,12 +344,7 @@
                                         style="background:{{ $rc[1] }}; color:{{ $rc[0] }};">{{ $member->type }}</span>
                                 </td>
                                 <td>
-                                    @if (in_array($member->type, ['Supervisor', 'Technician']))
-                                        @php $wc = $member->work_category ?: 'both'; @endphp
-                                        <span class="tm-wc {{ $wc === 'breakdown' ? 'bd' : ($wc === 'ppm' ? 'ppm' : '') }}">{{ $wcLabels[$wc] ?? $wc }}</span>
-                                    @else
-                                        <span class="text-muted">—</span>
-                                    @endif
+                                    <x-work-cats :user="$member" />
                                 </td>
                                 <td>{{ $reportsTo ?? '—' }}</td>
                                 <td>
@@ -470,9 +465,6 @@
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <span class="badge"
                                                         style="background: rgba(232,137,12,0.13); color:#E8890C; font-weight:600;">Supervisor</span>
-                                                    @if (($supervisor->work_category ?? 'both') !== 'both')
-                                                        <span class="tm-wc {{ $supervisor->work_category === 'breakdown' ? 'bd' : 'ppm' }}">{{ $wcLabels[$supervisor->work_category] ?? '' }}</span>
-                                                    @endif
                                                     @foreach ($supervisor->routes as $route)
                                                         <span class="tm-pill">{{ $route->route_no }}</span>
                                                     @endforeach
@@ -498,9 +490,7 @@
                                                     <div class="d-flex align-items-center gap-2">
                                                         <span class="badge"
                                                             style="background: rgba(14,159,154,0.12); color:#0E9F9A; font-weight:600;">Technician</span>
-                                                        @if (($technician->work_category ?? 'both') !== 'both')
-                                                            <span class="tm-wc {{ $technician->work_category === 'breakdown' ? 'bd' : 'ppm' }}">{{ $wcLabels[$technician->work_category] ?? '' }}</span>
-                                                        @endif
+                                                        <x-work-cats :user="$technician" />
                                                         @if ($technician->routes->first())
                                                             <span
                                                                 class="tm-pill">{{ $technician->routes->first()->route_no }}</span>

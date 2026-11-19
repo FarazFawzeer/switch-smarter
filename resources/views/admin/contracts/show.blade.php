@@ -271,9 +271,11 @@
             </div>
 
             <div class="d-flex gap-2 flex-wrap">
+                @if (\App\Models\Contract::canEdit(auth()->user()))
                 <a href="{{ route('admin.contracts.edit', $contract->id) }}" class="btn btn-primary flex-fill">Edit
                     Project</a>
-                @if ($contract->status === 'expired')
+                @endif
+                @if ($contract->status === 'expired' && \App\Models\Contract::canEdit(auth()->user()))
                     <a href="{{ route('admin.contracts.renew.form', $contract->id) }}" class="btn btn-warning flex-fill">
                         <iconify-icon icon="solar:refresh-outline" style="margin-right:4px;"></iconify-icon> Renew Contract
                     </a>

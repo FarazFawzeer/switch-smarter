@@ -36,11 +36,11 @@
                     <div>This project has no route assigned. Add one from the project's Edit page first — a route is what
                         links this project to a supervisor and technician.</div>
                 </div>
-            @elseif($supervisors->isEmpty() && $technicians->isEmpty())
+            @elseif($technicians->isEmpty())
                 <div class="alert alert-warning d-flex align-items-center gap-2">
                     <iconify-icon icon="solar:danger-triangle-outline" style="font-size: 20px;"></iconify-icon>
-                    <div>No supervisor or technician is assigned to route <strong>{{ $contract->route->route_no }}</strong>
-                        yet. Add them in Team management, or continue and assign them later.</div>
+                    <div>No PPM technician is on route <strong>{{ $contract->route->route_no }}</strong> yet.
+                        Add the route to the technicians in <a href="{{ route('admin.team.index') }}">Team</a> first.</div>
                 </div>
             @endif
 
@@ -58,30 +58,23 @@
             <form id="scheduleForm" action="{{ route('admin.scheduling.store', $contract->id) }}" method="POST">
                 @csrf
 
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Supervisor</label>
-                        <select name="assigned_supervisor_id" class="form-select">
-                            <option value="">Not assigned yet</option>
-                            @foreach ($supervisors as $supervisor)
-                                <option value="{{ $supervisor->id }}">{{ $supervisor->name }}</option>
-                            @endforeach
-                        </select>
-                        <div class="form-text">Only supervisors covering route
-                            {{ optional($contract->route)->route_no ?? '—' }} are shown.</div>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Technician <span class="text-danger">*</span></label>
-                        <select name="assigned_technician_id" class="form-select" required>
-                            <option value="">Select technician</option>
-                            @foreach ($technicians as $technician)
-                                <option value="{{ $technician->id }}">{{ $technician->name }}</option>
-                            @endforeach
-                        </select>
-                        <div class="form-text">Required — this technician will be assigned to every monthly visit for the
-                            selected units.</div>
-                    </div>
+                {{-- Rev 9: technicians come from the route (Team). Every PPM technician of the route sees the visits;
+                     two can work the same unit together — the visit is counted once, each gets his own timesheet. --}}
+                <div class="sc-route-team mb-3">
+                    <div class="small text-muted mb-1">PPM team on route <strong>{{ optional($contract->route)->route_no ?? '—' }}</strong> (from Team)</div>
+                    @forelse ($technicians as $technician)
+                        <span class="sc-team-chip"><x-role-bar type="Technician" height="14" />{{ $technician->name }}</span>
+                    @empty
+                        <span class="text-danger small">None yet</span>
+                    @endforelse
+                    @if ($supervisors->isNotEmpty())
+                        <div class="small text-muted mt-2">Supervisor(s): {{ $supervisors->pluck('name')->join(', ') }}</div>
+                    @endif
                 </div>
+                <style>
+                    .sc-route-team { border: 1px solid var(--ss-border, #e2e6ec); border-radius: 12px; padding: 12px 14px; background: var(--ss-surface-2, #F5F7FA); }
+                    .sc-team-chip { display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; padding: 4px 10px 4px 6px; margin: 3px 6px 3px 0; border-radius: 8px; background: var(--ss-surface, #fff); border: 1px solid var(--ss-border, #e2e6ec); color: var(--ss-text, #16233b); }
+                </style>
 
                 <div class="row">
                     <div class="col-md-6 mb-3">
@@ -180,8 +173,8 @@
                             window.location.href = data.redirect;
                         }, 1200);
                     } else {
-                        let errors = Object.values(data.errors).flat().join('<br>');
-                        messageBox.innerHTML = `<div class="alert alert-danger">${errors}</div>`;
+                        messageBox.innerHTML = '';
+                        ssFormErrors(form, data.errors || { general: [data.message || 'Could not save.'] });
                         window.scrollTo({
                             top: 0,
                             behavior: 'smooth'

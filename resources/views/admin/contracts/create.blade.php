@@ -102,10 +102,10 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label class="form-label">Route</label>
+                        <label class="form-label">Route <span class="text-danger">*</span></label>
                         <div class="d-flex gap-2 mb-2">
                             <select id="route_id" name="route_id" class="form-select">
-                                <option value="">No route yet / assign later</option>
+                                <option value="">Select route</option>
                                 @foreach($routes as $route)
                                     <option value="{{ $route->id }}" data-engineer="{{ optional($route->users->first())->name ?? '' }}">
                                         {{ $route->route_no }}{{ $route->description ? ' — '.$route->description : '' }}
@@ -435,9 +435,8 @@
                             window.location.href = data.redirect;
                         }, 1000);
                     } else {
-                        let errors = Object.values(data.errors).flat().join('<br>');
-                        messageBox.innerHTML = `<div class="alert alert-danger">${errors}</div>`;
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        messageBox.innerHTML = '';
+                        ssFormErrors(form, data.errors || { general: [data.message || 'Could not save.'] });
                     }
                 })
                 .catch(error => {

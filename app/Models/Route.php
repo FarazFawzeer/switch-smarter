@@ -28,9 +28,7 @@ class Route extends Model
     /** Route technicians who do PPM visits (the Breakdown & Repair team is not scheduled for PPM). */
     public function ppmTechnicians()
     {
-        return $this->users()->where('type', 'Technician')
-            ->where(fn ($q) => $q->whereNull('work_category')->orWhere('work_category', '!=', 'breakdown'))
-            ->get();
+        return $this->users()->where('type', 'Technician')->doingWork('ppm')->get();
     }
 
     public function technician(): ?User

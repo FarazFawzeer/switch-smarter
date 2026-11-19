@@ -17,9 +17,17 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class ContractController extends Controller
+class ContractController extends Controller implements HasMiddleware
 {
+    /** Rev 9: Engineers / Supervisors can only view the Master List. */
+    public static function middleware(): array
+    {
+        return [new Middleware('role:' . implode(',', Contract::EDIT_ROLES), except: ['index', 'show'])];
+    }
+
     public function index(Request $request)
     {
         $view = $request->get('view', 'list'); // 'grid' or 'list'
@@ -55,23 +63,20 @@ class ContractController extends Controller
             )
             ->with(['contract.route:id,route_no', 'contract.engineer:id,name']);
 
-        // Technician = whoever holds this unit's PPM visit (this month's, else the nearest one),
-        // falling back to the contract's technician. Different units of one project can
-        // therefore show different technicians.
-        $monthStart = now()->startOfMonth()->toDateString();
-        $unitTechnicianSql = "(SELECT j.assigned_technician_id FROM jobs_records j
-                WHERE j.elevator_unit_id = elevator_units.id AND j.job_type = 'ppm' AND j.assigned_technician_id IS NOT NULL
-                ORDER BY (j.scheduled_date < '{$monthStart}') ASC,
-                         CASE WHEN j.scheduled_date >= '{$monthStart}' THEN j.scheduled_date END ASC,
-                         j.scheduled_date DESC
-                LIMIT 1)";
-        $technicianIdSql = "COALESCE({$unitTechnicianSql}, contracts.assigned_technician_id)";
+        // Rev 9: Technician / Supervisor come from the ROUTE allocation (Team → technician's route,
+        // Master List → project's route), not from whoever happened to do a job — so a technician
+        // working the wrong unit can never move a project onto his name.
+        $routeTechWhere = "ru.route_id = contracts.route_id AND u.type = 'Technician'
+                AND (u.work_category IS NULL OR u.work_category = '' OR FIND_IN_SET('ppm', u.work_category))";
+        $technicianNamesSql = "(SELECT GROUP_CONCAT(u.name ORDER BY u.name SEPARATOR ', ')
+                FROM route_user ru JOIN users u ON u.id = ru.user_id WHERE {$routeTechWhere})";
+        $supervisorNamesSql = "COALESCE(
+                (SELECT name FROM users WHERE users.id = contracts.assigned_supervisor_id),
+                (SELECT GROUP_CONCAT(DISTINCT s.name ORDER BY s.name SEPARATOR ', ')
+                    FROM route_user ru JOIN users u ON u.id = ru.user_id JOIN users s ON s.id = u.supervisor_id WHERE {$routeTechWhere}))";
 
-        $query->selectRaw("(SELECT name FROM users WHERE users.id = {$technicianIdSql}) AS technician_name")
-            ->selectRaw("COALESCE(
-                    (SELECT name FROM users WHERE users.id = contracts.assigned_supervisor_id),
-                    (SELECT s.name FROM users t JOIN users s ON s.id = t.supervisor_id WHERE t.id = {$technicianIdSql})
-                ) AS supervisor_name")
+        $query->selectRaw("{$technicianNamesSql} AS technician_name")
+            ->selectRaw("{$supervisorNamesSql} AS supervisor_name")
             ->selectRaw('(SELECT route_no FROM routes WHERE routes.id = contracts.route_id) AS route_no')
             ->selectRaw('(SELECT name FROM users WHERE users.id = contracts.assigned_engineer_id) AS engineer_name');
 
@@ -131,11 +136,10 @@ class ContractController extends Controller
 
         // technician / supervisor are computed columns — filter on the same expressions
         if ($request->filled('f_technician')) {
-            $query->whereRaw("(SELECT name FROM users WHERE users.id = {$technicianIdSql}) LIKE ?", ['%' . trim($request->input('f_technician')) . '%']);
+            $query->whereRaw("{$technicianNamesSql} LIKE ?", ['%' . trim($request->input('f_technician')) . '%']);
         }
         if ($request->filled('f_supervisor')) {
-            $query->whereRaw("COALESCE((SELECT name FROM users WHERE users.id = contracts.assigned_supervisor_id),
-                (SELECT s.name FROM users t JOIN users s ON s.id = t.supervisor_id WHERE t.id = {$technicianIdSql})) LIKE ?", ['%' . trim($request->input('f_supervisor')) . '%']);
+            $query->whereRaw("{$supervisorNamesSql} LIKE ?", ['%' . trim($request->input('f_supervisor')) . '%']);
         }
 
         foreach (['start' => 'contracts.contract_start_date', 'end' => 'contracts.contract_end_date', 'created' => 'elevator_units.created_at'] as $prefix => $column) {
@@ -297,6 +301,8 @@ class ContractController extends Controller
 
             return $contract;
         });
+
+        \App\Services\SystemNotifier::projectAdded($contract);
 
         return response()->json([
             'success'  => true,
@@ -676,7 +682,11 @@ class ContractController extends Controller
             ], 422);
         }
 
-        $message = count($import->createdContracts) . ' project(s) added successfully';
+        foreach ($import->newContracts as $newContract) {
+            \App\Services\SystemNotifier::projectAdded($newContract);
+        }
+
+        $message = count($import->createdContracts) . ' project(s) imported (new projects created, or units added to existing ones)';
         if (count($import->errors)) {
             $message .= ', ' . count($import->errors) . ' row(s) skipped (see details).';
         } else {
@@ -779,7 +789,7 @@ class ContractController extends Controller
     {
         return Validator::make($request->all(), [
             'project_name'         => ['required', 'string', 'max:255'],
-            'route_id'             => ['nullable', 'exists:routes,id'],
+            'route_id'             => ['nullable', 'required_without:new_route_no', 'exists:routes,id'],
             'new_route_no'         => ['nullable', 'string', 'max:50', 'unique:routes,route_no'],
             'project_type'         => ['nullable', 'string', 'max:100'],
             'location'             => ['required', 'string', 'max:255'],
@@ -810,6 +820,7 @@ class ContractController extends Controller
             'elevators.*.custom_field_values.*'  => ['nullable', 'string', 'max:255'],
         ], [
             'contract_end_date.after'                      => 'Contract end date must be after the start date.',
+            'route_id.required_without'                    => 'Select the project route (or type a new route). PPM is planned and done by route.',
             'elevators.*.identification_no.required_with'  => 'Each unit needs an identification number.',
             'number_of_elevators.max'                       => 'For contracts with more than 200 units, please contact support.',
         ]);

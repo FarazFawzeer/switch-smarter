@@ -50,7 +50,7 @@
             <span class="fw-bold">{{ $label }}</span>
         </div>
         @if($job->status === 'on_hold')
-            <span class="badge bg-light text-dark">On Hold</span>
+            <span class="badge bg-light text-dark">Saved</span>
         @elseif($job->status === 'completed')
             <span class="badge bg-light text-dark">Completed</span>
         @endif
@@ -174,8 +174,11 @@
                 </p>
             @endif
 
-            <p class="act-field-label mb-0">Work Performed</p>
-            <p class="mb-3">{{ $job->work_notes ?? '—' }}</p>
+            @if ($job->work_notes)
+                {{-- older records only — the field was removed in Rev 9 (it repeated the description) --}}
+                <p class="act-field-label mb-0">Work Performed</p>
+                <p class="mb-3">{{ $job->work_notes }}</p>
+            @endif
 
             @if(!empty($job->parts_used))
                 <p class="act-field-label mb-0">Parts Used</p>
@@ -236,16 +239,18 @@
                     <input type="hidden" name="cost" value="{{ $job->cost }}">
                 @endif
 
-                <p class="act-field-label mb-1">Issue Description</p>
-                <textarea name="description" class="form-control mb-3" rows="3" placeholder="Describe the issue / requirement" required>{{ $job->description }}</textarea>
+                @if ($job->job_type === 'ppm')
+                    <p class="act-field-label mb-1">Remarks <span class="text-muted fw-normal">(optional)</span></p>
+                    <textarea name="description" class="form-control mb-3" rows="2" placeholder="Anything found during the visit">{{ $job->description }}</textarea>
+                @else
+                    <p class="act-field-label mb-1">Issue Description</p>
+                    <textarea name="description" class="form-control mb-3" rows="3" placeholder="Describe the issue / requirement" required>{{ $job->description }}</textarea>
+                @endif
 
                 @if($job->job_type === 'breakdown')
                     <p class="act-field-label mb-1">Immediate Action Taken</p>
                     <textarea name="immediate_action_taken" class="form-control mb-3" rows="2" placeholder="Enter action taken">{{ $job->immediate_action_taken }}</textarea>
                 @endif
-
-                <p class="act-field-label mb-1">Work Performed</p>
-                <textarea name="work_notes" class="form-control mb-3" rows="3" placeholder="Enter work performed details">{{ $job->work_notes }}</textarea>
 
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <p class="act-field-label mb-0">Parts Used (if any)</p>
@@ -376,7 +381,11 @@
             let data = null;
             try { data = await response.json(); } catch (e) { /* not JSON */ }
             if (!data) throw new Error('The server did not respond properly (error ' + response.status + '). Please try again.');
-            if (!data.success) throw new Error(Object.values(data.errors || {}).flat().join('<br>') || data.message || 'Something went wrong. Please try again.');
+            if (!data.success) {
+                const err = new Error(Object.values(data.errors || {}).flat().join('<br>') || data.message || 'Something went wrong. Please try again.');
+                err.openUrl = data.open_url || null;
+                throw err;
+            }
             return data;
         }
 
@@ -556,12 +565,21 @@
             formData.append('longitude', loc.longitude);
 
             try {
-                await postForm("{{ route('technician.activities.start', $job->id) }}", formData);
-                window.location.reload();
+                const started = await postForm("{{ route('technician.activities.start', $job->id) }}", formData);
+                // joined a teammate's PPM visit → open my own row of it
+                if (started && started.redirect) { window.location.href = started.redirect; } else { window.location.reload(); }
             } catch (err) {
-                showError(err.message);
                 label.textContent = 'Take Photo & Start';
                 startPhotoInput.value = '';
+                // Rev 9: an activity is still open → offer to go straight to it
+                if (err.openUrl && confirm(err.message.replace(/<br>/g, '
+') + '
+
+Open that activity now?')) {
+                    window.location.href = err.openUrl;
+                    return;
+                }
+                showError(err.message);
             }
         });
 

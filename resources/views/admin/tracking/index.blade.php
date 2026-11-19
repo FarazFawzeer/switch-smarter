@@ -341,6 +341,7 @@
                                     </button>
                                 @endif
                                 <x-mark-complete-btn :job="$job" />
+                                <x-change-unit-btn :job="$job" />
                             </td>
                         </tr>
                     @empty

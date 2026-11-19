@@ -1,6 +1,8 @@
 @extends('layouts.base', ['subtitle' => 'Login'])
 
 {{-- the login page always uses its own light design, whatever the saved app theme --}}
+@section('lite', '1')
+
 @section('html-attribute')
     data-bs-theme="light"
 @endsection

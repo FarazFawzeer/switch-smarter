@@ -62,7 +62,7 @@
                             <div class="col-md-4 mb-3">
                                 <label class="form-label">Quantity <span class="text-danger">*</span></label>
                                 <div class="input-group">
-                                    <input type="number" name="quantity_requested" id="qtyInput" class="form-control" min="0" step="0.01" required value="{{ old('quantity_requested') }}">
+                                    <input type="number" name="quantity_requested" id="qtyInput" class="form-control" min="1" step="1" inputmode="numeric" required value="{{ old('quantity_requested') }}">
                                     <span class="input-group-text" id="qtyUnit">Nos</span>
                                 </div>
                                 <div class="form-text text-danger d-none" id="qtyWarn"></div>

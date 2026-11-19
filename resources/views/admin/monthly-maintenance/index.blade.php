@@ -252,7 +252,7 @@
                             </td>
                             <td>{{ optional(optional($job->contract)->route)->route_no ?? '—' }}</td>
                             <td>{{ optional(optional($job->contract)->engineer)->name ?? '—' }}</td>
-                            <td>{{ optional($job->technician)->name ?? 'Unassigned' }}</td>
+                            <td>{{ $job->technicianLabel() }}</td>
                             <td>
                                 {{ $job->scheduled_date->format('d M Y') }}
                                 @foreach ($visitWarnings[$job->id] ?? [] as $warning)
@@ -267,6 +267,7 @@
                                     View
                                 </a>
                                 <x-mark-complete-btn :job="$job" />
+                                @if ($job->check_in_time)<x-change-unit-btn :job="$job" />@endif
                             </td>
                         </tr>
                     @empty

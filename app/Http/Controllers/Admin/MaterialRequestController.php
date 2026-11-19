@@ -115,7 +115,7 @@ class MaterialRequestController extends Controller
             'contract_id'        => ['required', 'exists:contracts,id'],
             'elevator_unit_id'   => ['required', 'exists:elevator_units,id'],
             'inventory_item_id'  => ['required', 'exists:inventory_items,id'],
-            'quantity_requested' => ['required', 'numeric', 'gt:0', 'max:999999'],
+            'quantity_requested' => ['required', 'integer', 'min:1', 'max:999999'],
             'description'        => ['required', 'string', 'max:2000'],
             'photo'              => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ], [
@@ -123,7 +123,8 @@ class MaterialRequestController extends Controller
             'elevator_unit_id.required'   => 'Please choose the unit.',
             'inventory_item_id.required'  => 'Please choose the part from the store list.',
             'quantity_requested.required' => 'Please enter the quantity.',
-            'quantity_requested.gt'       => 'Quantity must be more than zero.',
+            'quantity_requested.min'      => 'Quantity must be at least 1.',
+            'quantity_requested.integer'  => 'Quantity must be a whole number.',
             'description.required'        => 'Please describe why the part is needed.',
         ]);
 
@@ -209,9 +210,9 @@ class MaterialRequestController extends Controller
     {
         abort_unless($this->roleIn(MaterialRequest::ISSUER_ROLES), 403);
         $data = $request->validate([
-            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:999999'],
             'remarks'  => ['nullable', 'string', 'max:500'],
-        ], ['quantity.gt' => 'Quantity must be more than zero.']);
+        ], ['quantity.min' => 'Quantity must be at least 1.', 'quantity.integer' => 'Quantity must be a whole number.']);
 
         try {
             $issued = StockService::issue($mr, (float) $data['quantity'], $data['remarks'] ?? null, Auth::user());

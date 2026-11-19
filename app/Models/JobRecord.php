@@ -204,6 +204,82 @@ class JobRecord extends Model
     }
 
     /** Only main jobs — use for counting, so a job attended by 3 technicians counts once. */
+    /*
+     | Rev 9 — PPM by route. A planned PPM visit belongs to the contract's ROUTE (no technician)
+     | until a route technician starts it; a second technician joins it (helper row, own times).
+     */
+
+    /** Planned by the office (scheduling) — not a PPM a technician started on his own. */
+    public function scopePlanned(Builder $query): Builder
+    {
+        return $query->where(function ($q) {
+            $q->whereNotNull('schedule_batch')
+                ->orWhereNull('assigned_by')
+                ->orWhereNotExists(fn ($u) => $u->selectRaw('1')->from('users')
+                    ->whereColumn('users.id', 'jobs_records.assigned_by')->where('users.type', 'Technician'));
+        });
+    }
+
+    /** What a technician sees: his own jobs + the open PPM visits of his route(s). */
+    public function scopeVisibleToTechnician(Builder $query, User $technician): Builder
+    {
+        $routeIds = $technician->doesWork('ppm') ? $technician->routes()->pluck('routes.id')->all() : [];
+
+        return $query->where(function ($w) use ($technician, $routeIds) {
+            $w->where('assigned_technician_id', $technician->id);
+            if ($routeIds) {
+                $w->orWhere(fn ($p) => $p->whereNull('assigned_technician_id')->whereNull('parent_job_id')
+                    ->where('job_type', 'ppm')
+                    ->whereHas('contract', fn ($c) => $c->whereIn('route_id', $routeIds)));
+            }
+        });
+    }
+
+    /** Office filter "technician X": his jobs, jobs he helped on, and his route's unclaimed PPM visits. */
+    public function scopeInvolvingTechnician(Builder $query, int $technicianId): Builder
+    {
+        $routeIds = \Illuminate\Support\Facades\DB::table('route_user')->where('user_id', $technicianId)->pluck('route_id')->all();
+
+        return $query->where(function ($w) use ($technicianId, $routeIds) {
+            $w->where('assigned_technician_id', $technicianId)
+                ->orWhereHas('helpers', fn ($h) => $h->where('assigned_technician_id', $technicianId));
+            if ($routeIds) {
+                $w->orWhere(fn ($p) => $p->whereNull('assigned_technician_id')->where('job_type', 'ppm')
+                    ->whereHas('contract', fn ($c) => $c->whereIn('route_id', $routeIds)));
+            }
+        });
+    }
+
+    /** An unclaimed PPM visit waiting in its route's pool. */
+    public function isRoutePool(): bool
+    {
+        return $this->job_type === 'ppm' && ! $this->assigned_technician_id && ! $this->parent_job_id;
+    }
+
+    /** Is this job's project on one of the technician's routes? */
+    public function onRouteOf(User $technician): bool
+    {
+        $routeId = optional($this->contract)->route_id;
+
+        return $routeId && $technician->routes()->where('routes.id', $routeId)->exists();
+    }
+
+    /** "Kavinda Silva", "Kavinda Silva + Ashan" or "R04 team" for an unclaimed visit. */
+    public function technicianLabel(): string
+    {
+        if ($this->isRoutePool()) {
+            $route = optional(optional($this->contract)->route)->route_no;
+
+            return $route ? $route . ' team' : 'Route team';
+        }
+        $names = collect([optional($this->technician)->name]);
+        if ($this->relationLoaded('helpers')) {
+            $names = $names->concat($this->helpers->map(fn ($h) => optional($h->technician)->name));
+        }
+
+        return $names->filter()->unique()->implode(' + ') ?: '—';
+    }
+
     public function scopePrimary(Builder $query): Builder
     {
         return $query->whereNull('parent_job_id');

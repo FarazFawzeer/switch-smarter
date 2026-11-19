@@ -9,6 +9,9 @@
     // ---- badges ----
     $shutdownCount = $isStorekeeper ? 0 : \App\Models\ElevatorUnit::where('operational_status', 'shutdown')->count();
     $pendingLeave = $isStorekeeper ? 0 : \App\Models\LeaveRequest::where('status', 'pending')->count();
+    // Rev 9: projects waiting for a PPM schedule (like Shutdown Units)
+    $toSchedule = $isStorekeeper ? 0 : \App\Models\Contract::needsPpmSchedule()
+        ->when(in_array($authType, ['Engineer', 'Supervisor'], true), fn ($q) => $q->visibleTo(auth()->user()))->count();
 
     $canStores = in_array($authType, MaterialRequest::STORE_ROLES, true);
     $canRequestMaterial = in_array($authType, MaterialRequest::REQUESTER_ROLES, true);
@@ -34,8 +37,8 @@
         ]];
 
         $sections[] = ['title' => 'Operations', 'items' => [
-            ['label' => 'Maintenance', 'icon' => 'calendar', 'id' => 'navMaintenance', 'children' => [
-                ['Scheduling', 'admin.scheduling.index', ['admin.scheduling.*']],
+            ['label' => 'Maintenance', 'icon' => 'calendar', 'id' => 'navMaintenance', 'badge' => $toSchedule, 'children' => [
+                ['Scheduling', 'admin.scheduling.index', ['admin.scheduling.*'], $toSchedule],
                 ['Preventive Maintenance', 'admin.monthly-maintenance.index', ['admin.monthly-maintenance.*']],
             ]],
             ['label' => 'Work Orders', 'icon' => 'wrench', 'id' => 'navWorkOrders', 'children' => [
@@ -83,6 +86,10 @@
             ['label' => 'Settings', 'icon' => 'settings', 'id' => 'navSettings', 'children' => $adminChildren],
         ]];
     }
+
+    // Menu order: Dashboard, Assets, Inventory, then Operations, Workforce, Administration
+    $sectionOrder = ['' => 0, 'Assets' => 1, 'Inventory' => 2, 'Operations' => 3, 'Workforce' => 4, 'Administration' => 5];
+    usort($sections, fn ($a, $b) => ($sectionOrder[$a['title'] ?? ''] ?? 9) <=> ($sectionOrder[$b['title'] ?? ''] ?? 9));
 
     $isActive = fn(array $patterns) => request()->routeIs(...$patterns);
 @endphp

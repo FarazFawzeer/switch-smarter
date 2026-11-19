@@ -50,6 +50,7 @@
         <div class="d-flex gap-2 ms-auto">
             <a href="{{ route('admin.stores.analytics') }}" class="btn btn-outline-secondary btn-sm"><x-ui-icon name="bar-chart" size="15" /> Analytics</a>
             @if ($canManage)
+                <button type="button" class="btn btn-outline-primary btn-sm" id="bulkUploadBtn"><x-ui-icon name="paperclip" size="15" /> Bulk Upload</button>
                 <a href="{{ route('admin.stores.inventory.create') }}" class="btn btn-primary btn-sm"><x-ui-icon name="plus" size="15" /> Add Item</a>
             @endif
         </div>
@@ -121,4 +122,55 @@
     <div class="d-flex justify-content-end mt-2">{{ $items->links() }}</div>
 
     @include('admin.stores._stock-scripts')
+
+    @if ($canManage)
+        <script>
+            // ===== Bulk upload (Rev 9) =====
+            document.getElementById('bulkUploadBtn')?.addEventListener('click', function() {
+                const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+                Swal.fire({
+                    title: 'Bulk upload store items',
+                    html: `<div class="text-start small">
+                            <ol class="ps-3 mb-3">
+                                <li><a href="{{ route('admin.stores.inventory.template') }}">Download the Excel template</a> and fill one row per item.</li>
+                                <li><strong>New item:</strong> leave Item Code blank (a code is given) — Quantity is its opening stock.</li>
+                                <li><strong>Existing Item Code:</strong> its details are updated and Quantity is <em>added</em> to stock.</li>
+                                <li>Quantities are whole numbers. Rows with problems are skipped and listed.</li>
+                            </ol>
+                            <input type="file" id="invFile" class="form-control" accept=".xlsx,.xls,.csv">
+                        </div>`,
+                    showCancelButton: true,
+                    confirmButtonText: 'Upload',
+                    preConfirm: () => {
+                        const file = document.getElementById('invFile').files[0];
+                        if (!file) { Swal.showValidationMessage('Choose the Excel file first.'); return false; }
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        return fetch(@json(route('admin.stores.inventory.import')), {
+                            method: 'POST', body: fd,
+                            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+                        }).then(async r => {
+                            const data = await r.json().catch(() => ({}));
+                            if (!data.success && !(data.row_errors || []).length) {
+                                const first = data.errors ? Object.values(data.errors)[0][0] : null;
+                                Swal.showValidationMessage(first || data.message || 'Upload failed.');
+                                return false;
+                            }
+                            return data;
+                        }).catch(() => { Swal.showValidationMessage('No connection — please try again.'); return false; });
+                    }
+                }).then(result => {
+                    if (!result.isConfirmed || !result.value) return;
+                    const d = result.value;
+                    const skipped = (d.row_errors || []);
+                    Swal.fire({
+                        icon: d.success ? (skipped.length ? 'warning' : 'success') : 'error',
+                        title: d.success ? 'Upload finished' : 'Nothing imported',
+                        html: `<p>${esc(d.message)}</p>` + (skipped.length
+                            ? `<div class="text-start small"><strong>${skipped.length} row(s) skipped:</strong><ul class="ps-3 mb-0" style="max-height:200px;overflow:auto;">${skipped.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''),
+                    }).then(() => { if (d.success) location.reload(); });
+                });
+            });
+        </script>
+    @endif
 @endsection

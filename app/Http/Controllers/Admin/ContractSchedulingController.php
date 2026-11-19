@@ -19,8 +19,11 @@ use Illuminate\Validation\Rule;
 class ContractSchedulingController extends Controller
 {
     /** SQL: distinct units of a contract that have at least one PPM visit (orphan visits excluded). */
+    // Rev 9: only visits PLANNED by the office count — never a PPM a technician started on his own
     private const SCHEDULED_UNITS_SQL = "(SELECT COUNT(DISTINCT j.elevator_unit_id) FROM jobs_records j
-        WHERE j.contract_id = contracts.id AND j.job_type = 'ppm' AND j.elevator_unit_id IS NOT NULL)";
+        WHERE j.contract_id = contracts.id AND j.job_type = 'ppm' AND j.elevator_unit_id IS NOT NULL AND j.parent_job_id IS NULL
+          AND (j.schedule_batch IS NOT NULL OR j.assigned_by IS NULL
+               OR NOT EXISTS (SELECT 1 FROM users ab WHERE ab.id = j.assigned_by AND ab.type = 'Technician')))";
 
     private const TOTAL_UNITS_SQL = '(SELECT COUNT(*) FROM elevator_units u WHERE u.contract_id = contracts.id)';
 
@@ -55,8 +58,9 @@ class ContractSchedulingController extends Controller
             ->selectRaw(self::SCHEDULED_UNITS_SQL . ' AS scheduled_units_count')
             ->selectRaw(self::TOTAL_UNITS_SQL . ' AS total_units_count')
             ->selectRaw("(SELECT GROUP_CONCAT(DISTINCT tu.name ORDER BY tu.name SEPARATOR ', ')
-                FROM jobs_records j JOIN users tu ON tu.id = j.assigned_technician_id
-                WHERE j.contract_id = contracts.id AND j.job_type = 'ppm' AND j.elevator_unit_id IS NOT NULL) AS technician_names")
+                FROM route_user ru JOIN users tu ON tu.id = ru.user_id
+                WHERE ru.route_id = contracts.route_id AND tu.type = 'Technician'
+                  AND (tu.work_category IS NULL OR tu.work_category = '' OR FIND_IN_SET('ppm', tu.work_category))) AS technician_names")
             ->with([
                 'engineer:id,name',
                 'route:id,route_no',
@@ -94,6 +98,7 @@ class ContractSchedulingController extends Controller
                 'yes'     => $query->whereRaw("{$total} > 0 AND {$scheduled} >= {$total}"),
                 'partial' => $query->whereRaw("{$scheduled} > 0 AND {$scheduled} < {$total}"),
                 'no'      => $query->whereRaw("{$total} > 0 AND {$scheduled} = 0"),
+                'pending' => $query->whereRaw("{$total} > {$scheduled}"), // Rev 9: still needs scheduling (none or partly)
                 default   => null,
             };
         }
@@ -131,6 +136,8 @@ class ContractSchedulingController extends Controller
             $supervisorId = (int) $request->input('supervisor_id');
             $query->where(function ($q) use ($supervisorId) {
                 $q->where('assigned_supervisor_id', $supervisorId)
+                    ->orWhereIn('route_id', fn ($r) => $r->select('ru.route_id')->from('route_user as ru')
+                        ->join('users as t', 't.id', '=', 'ru.user_id')->where('t.supervisor_id', $supervisorId))
                     ->orWhereExists(function ($sub) use ($supervisorId) {
                         $sub->selectRaw(1)->from('jobs_records as j')
                             ->join('users as t', 't.id', '=', 'j.assigned_technician_id')
@@ -145,6 +152,8 @@ class ContractSchedulingController extends Controller
             $technicianId = (int) $request->input('technician_id');
             $query->where(function ($q) use ($technicianId) {
                 $q->where('assigned_technician_id', $technicianId)
+                    // Rev 9: the technician's route
+                    ->orWhereIn('route_id', fn ($r) => $r->select('route_id')->from('route_user')->where('user_id', $technicianId))
                     ->orWhereExists(function ($sub) use ($technicianId) {
                         $sub->selectRaw(1)->from('jobs_records as j')
                             ->whereColumn('j.contract_id', 'contracts.id')
@@ -179,12 +188,25 @@ class ContractSchedulingController extends Controller
         }
 
         if ($request->filled('supervisor_id')) {
-            $query->whereHas('technician', fn($q) => $q->where('supervisor_id', $request->input('supervisor_id')));
+            $supervisorId = (int) $request->input('supervisor_id');
+            $teamIds = User::where('type', 'Technician')->where('supervisor_id', $supervisorId)->pluck('id')->all();
+            if (! $teamIds) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where(function ($q) use ($teamIds) {
+                    foreach ($teamIds as $id) {
+                        $q->orWhere(fn ($w) => $w->involvingTechnician($id));
+                    }
+                });
+            }
         }
 
         if ($request->filled('technician_id')) {
-            $query->where('assigned_technician_id', $request->input('technician_id'));
+            $query->involvingTechnician((int) $request->input('technician_id'));
         }
+
+        // one pill per visit (a joined technician's row is part of the same visit)
+        $query->primary()->with('helpers.technician:id,name');
 
         $monthJobs = $query->get();
         $warnings = \App\Services\ScheduleWarnings::forJobs($monthJobs);
@@ -246,7 +268,6 @@ class ContractSchedulingController extends Controller
 
     public function store(Request $request, Contract $contract)
     {
-        $routeSupervisorIds = $contract->route ? $contract->route->supervisors()->pluck('id')->toArray() : [];
         $routeTechnicianIds = $contract->route ? $contract->route->ppmTechnicians()->pluck('id')->toArray() : [];
         $contractUnitIds = $contract->elevatorUnits()->pluck('id')->toArray();
         $alreadyScheduledUnitIds = $this->scheduledUnitIds($contract);
@@ -258,11 +279,6 @@ class ContractSchedulingController extends Controller
                 'after:' . $contract->contract_start_date->format('Y-m-d'),
                 'before_or_equal:' . $contract->contract_end_date->format('Y-m-d'),
             ],
-            'assigned_supervisor_id' => ['nullable', Rule::in($routeSupervisorIds)],
-            'assigned_technician_id' => [
-                'required',
-                Rule::in($routeTechnicianIds),
-            ],
             'unit_ids'   => ['required', 'array', 'min:1'],
             'unit_ids.*' => [
                 Rule::in($contractUnitIds),
@@ -272,13 +288,19 @@ class ContractSchedulingController extends Controller
             'ppm_start_date.after'            => 'PPM start date must be after the contract start date.',
             'ppm_start_date.before_or_equal'  => 'PPM start date cannot be after the contract end date.',
             'ppm_start_date.required'         => 'Please assign a PPM date before completing the schedule.',
-            'assigned_technician_id.required' => 'Please assign a technician before completing the PPM schedule.',
-            'assigned_supervisor_id.in'       => 'You can only pick a supervisor assigned to this contract\'s route.',
-            'assigned_technician_id.in'       => 'You can only pick a technician assigned to this contract\'s route.',
             'unit_ids.required'               => 'Select at least one elevator unit to schedule.',
             'unit_ids.*.in'                   => 'One or more selected units do not belong to this contract.',
             'unit_ids.*.not_in'               => 'One or more selected units have already been scheduled.',
         ]);
+
+        // Rev 9: PPM is done by the route's technicians — the project needs a route with PPM technicians
+        $validator->after(function ($v) use ($contract, $routeTechnicianIds) {
+            if (! $contract->route_id) {
+                $v->errors()->add('route', 'This project has no route. Set the route on the project (Master List → Edit) first.');
+            } elseif (! $routeTechnicianIds) {
+                $v->errors()->add('route', 'No PPM technician is on route ' . optional($contract->route)->route_no . '. Add the route to the technicians in Team first.');
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json([
@@ -288,12 +310,10 @@ class ContractSchedulingController extends Controller
         }
 
         $ppmStartDate = Carbon::parse($request->input('ppm_start_date'));
-        $supervisorId = $request->input('assigned_supervisor_id');
-        $technicianId = (int) $request->input('assigned_technician_id');
         $unitIds = array_values(array_unique(array_map('intval', $request->input('unit_ids'))));
         $batch = (string) Str::uuid();
 
-        $created = DB::transaction(function () use ($contract, $ppmStartDate, $supervisorId, $technicianId, $unitIds, $batch) {
+        $created = DB::transaction(function () use ($contract, $ppmStartDate, $unitIds, $batch) {
             // Lock the contract row so a double-click / two tabs can't schedule the same units twice
             Contract::whereKey($contract->id)->lockForUpdate()->first();
 
@@ -303,19 +323,19 @@ class ContractSchedulingController extends Controller
                 return 0;
             }
 
-            $created = $this->generateMonthlyPpmJobs($contract, $ppmStartDate, $technicianId, $unitIds, $batch);
+            // visits belong to the route (no technician): any PPM technician of the route takes / joins them
+            $created = $this->generateMonthlyPpmJobs($contract, $ppmStartDate, null, $unitIds, $batch);
 
-            $updateData = [
-                'assigned_supervisor_id' => $supervisorId,
-                'assigned_technician_id' => $technicianId,
-            ];
+            $updateData = [];
 
             // Only set the contract's headline ppm_start_date the first time it's ever scheduled
             if (! $contract->ppm_start_date) {
                 $updateData['ppm_start_date'] = $ppmStartDate;
             }
 
-            $contract->update($updateData);
+            if ($updateData) {
+                $contract->update($updateData);
+            }
             $this->refreshScheduledFlag($contract);
 
             return $created;
@@ -328,7 +348,7 @@ class ContractSchedulingController extends Controller
             ], 422);
         }
 
-        $technicianName = User::find($technicianId)->name;
+        $teamNames = User::whereIn('id', $routeTechnicianIds)->orderBy('name')->pluck('name')->join(', ');
         $unitCount = count($unitIds);
 
         // dates are kept as they are — just tell the scheduler how many land on a holiday / leave day
@@ -338,7 +358,7 @@ class ContractSchedulingController extends Controller
 
         return response()->json([
             'success'  => true,
-            'message'  => "PPM schedule generated for {$unitCount} unit(s) and assigned to {$technicianName}!" . $holidayNote,
+            'message'  => "PPM schedule generated for {$unitCount} unit(s) on route " . optional($contract->route)->route_no . " ({$teamNames})." . $holidayNote,
             'redirect' => route('admin.scheduling.show', $contract->id),
         ]);
     }
@@ -348,13 +368,14 @@ class ContractSchedulingController extends Controller
         $contract->load(['engineer', 'route.users', 'supervisor', 'technician', 'renewals.renewedBy']);
 
         // Orphan visits (unit deleted) are excluded everywhere on this page
-        $ppmJobs = fn () => $contract->ppmJobs()->whereNotNull('elevator_unit_id');
+        // one row per visit — a technician who joined is part of the same visit (Rev 9)
+        $ppmJobs = fn () => $contract->ppmJobs()->whereNotNull('elevator_unit_id')->whereNull('parent_job_id');
 
         $totalJobsCount = $ppmJobs()->count();
 
         $isFiltering = $request->filled('from') || $request->filled('to') || $request->filled('unit_id');
         $query = $ppmJobs()
-            ->with(['technician', 'unit', 'reschedules' => fn ($q) => $q->whereNull('undone_at')])
+            ->with(['technician', 'helpers.technician:id,name', 'contract.route:id,route_no', 'unit', 'reschedules' => fn ($q) => $q->whereNull('undone_at')])
             ->orderBy('scheduled_date')
             ->orderBy('elevator_unit_id');
 
@@ -687,6 +708,8 @@ class ContractSchedulingController extends Controller
     {
         return JobRecord::where('contract_id', $contract->id)
             ->where('job_type', 'ppm')
+            ->primary()
+            ->planned()
             ->whereNotNull('elevator_unit_id')
             ->distinct()
             ->pluck('elevator_unit_id')
@@ -753,7 +776,6 @@ class ContractSchedulingController extends Controller
                     'status'                 => 'pending',
                     'assigned_technician_id' => $technicianId,
                     'assigned_by'            => Auth::id(),
-                    'description'            => 'Auto-generated monthly PPM visit',
                     'created_at'             => $now,
                     'updated_at'             => $now,
                 ];

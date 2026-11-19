@@ -78,7 +78,7 @@
                             <div class="row g-2 align-items-end">
                                 <div class="col-md-4">
                                     <label class="form-label small mb-1">Quantity handed over ({{ optional($item)->unit }})</label>
-                                    <input type="number" id="issueQty" class="form-control" min="0" step="0.01" max="{{ $maxIssue }}" value="{{ qty($maxIssue) }}">
+                                    <input type="number" id="issueQty" class="form-control" min="1" step="1" inputmode="numeric" max="{{ (int) floor($maxIssue) }}" value="{{ (int) floor($maxIssue) }}">
                                     <div class="form-text">Max {{ qty($maxIssue) }} (requested {{ qty($mr->quantity_requested) }}, in stock {{ qty($stock) }})</div>
                                 </div>
                                 <div class="col-md-8">

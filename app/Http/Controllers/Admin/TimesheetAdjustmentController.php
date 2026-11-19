@@ -98,7 +98,9 @@ class TimesheetAdjustmentController extends Controller
         }
 
         // Rev 8: entering an end time on a started / saved job completes it
-        $completes = $newOut && in_array($job->status, JobCompletionController::OPEN_STATUSES, true);
+        // (a breakdown / repair only after the technician saved its details — Rev 9)
+        $completes = $newOut && JobCompletionController::canBeClosed($job);
+        $notSavedYet = $newOut && ! $completes && in_array($job->status, JobCompletionController::OPEN_STATUSES, true);
 
         DB::transaction(function () use ($job, $oldIn, $oldOut, $newIn, $newOut, $request, $completes) {
             TimesheetAdjustment::create([
@@ -131,7 +133,8 @@ class TimesheetAdjustmentController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Timesheet corrected: ' . $newIn->format('d M, h:i A') . ' → ' . ($newOut?->format('h:i A') ?? 'no check-out') . '. Hours recalculated.'
-                . ($completes ? ' The job is now Completed.' : ''),
+                . ($completes ? ' The job is now Completed.' : '')
+                . ($notSavedYet ? ' The job stays open: the technician must first save the breakdown details.' : ''),
         ]);
     }
 }
