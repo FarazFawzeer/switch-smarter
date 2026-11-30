@@ -164,6 +164,9 @@
                     <div class="sub">
                         {{ $typeLabelMap[$job->job_type] ?? ucfirst($job->job_type) }}
                         @if(optional($job->contract)->project_name) · {{ $job->contract->project_name }} @endif
+                        @if($job->isJoinableBy(auth()->id()))
+                            <div style="color:#B57900; font-weight:600;">{{ optional($job->technician)->name }} is on it — tap to join</div>
+                        @endif
                     </div>
                 </div>
                 <div class="time">

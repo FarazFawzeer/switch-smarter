@@ -47,7 +47,7 @@ class TechnicianJobController extends Controller
         $completedCount = $thisMonthJobs->where('status', 'completed')->count();
         $onHoldCount = $thisMonthJobs->where('status', 'on_hold')->count();
 
-        $todaysSchedule = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number'])
+        $todaysSchedule = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number', 'technician:id,name'])
             ->visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereDate('scheduled_date', now()->toDateString())
@@ -71,7 +71,7 @@ class TechnicianJobController extends Controller
     {
         $technicianId = Auth::id();
 
-        $query = JobRecord::with(['contract:id,project_name,location', 'unit:id,identification_no,unit_number,unit_type'])
+        $query = JobRecord::with(['contract:id,project_name,location', 'unit:id,identification_no,unit_number,unit_type', 'technician:id,name'])
             ->visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()]);
@@ -155,7 +155,7 @@ class TechnicianJobController extends Controller
         if ($type === 'ppm') {
             $results = $this->ppmSearchResults($technicianId, $search);
         } elseif ($type === 'casual_job') {
-            $jobs = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number'])
+            $jobs = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number', 'technician:id,name'])
                 ->where('assigned_technician_id', $technicianId)
                 ->where('job_type', $type)
                 ->whereIn('status', ['pending', 'in_progress', 'on_hold'])
@@ -195,7 +195,7 @@ class TechnicianJobController extends Controller
             // Breakdown / Repair: first the technician's own jobs of this type that match by
             // JOB NUMBER (e.g. BD-2026-00003) or unit — open ones to continue, and an exact
             // job-number match even if completed — then any unit to report a new one.
-            $existing = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number'])
+            $existing = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number', 'technician:id,name'])
                 ->where('assigned_technician_id', $technicianId)
                 ->where('job_type', $type)
                 ->where(function ($q) use ($search) {
@@ -672,7 +672,7 @@ class TechnicianJobController extends Controller
         $routeIds = $technician->routes()->pluck('routes.id')->all();
 
         // my visits + my route's unclaimed visits (overdue ones too)
-        $existing = JobRecord::with(['contract:id,project_name,route_id', 'unit:id,identification_no,unit_number'])
+        $existing = JobRecord::with(['contract:id,project_name,route_id', 'unit:id,identification_no,unit_number', 'technician:id,name'])
             ->visibleToTechnician($technician)
             ->where('job_type', 'ppm')
             ->whereNotNull('elevator_unit_id')
@@ -691,7 +691,9 @@ class TechnicianJobController extends Controller
             'job_id'  => $job->id,
             'unit_id' => $this->unitLabel($job->unit),
             'project' => optional($job->contract)->project_name ?? '—',
-            'note'    => ($job->scheduled_date->lt(now()->startOfMonth())
+            'note'    => $job->assigned_technician_id && (int) $job->assigned_technician_id !== (int) $technicianId
+                ? optional($job->technician)->name . ' is on this visit — tap to JOIN (counted once)'
+                : ($job->scheduled_date->lt(now()->startOfMonth())
                 ? 'Overdue — scheduled ' . $job->scheduled_date->format('d M')
                 : 'Scheduled ' . $job->scheduled_date->format('d M'))
                 . ($job->isRoutePool() ? ' · route visit' : ''),
@@ -930,7 +932,7 @@ class TechnicianJobController extends Controller
     {
         $technicianId = Auth::id();
 
-        $jobs = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number'])
+        $jobs = JobRecord::with(['contract:id,project_name', 'unit:id,identification_no,unit_number', 'technician:id,name'])
             ->visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()])

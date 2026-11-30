@@ -11,6 +11,7 @@
         $isOverdue = $job->status === 'pending' && $job->scheduled_date->isPast();
         [$statusColor, $statusLabel] = $isOverdue ? ['#D64545', 'Overdue'] : ($statusMap[$job->status] ?? ['#8792a2', ucfirst($job->status)]);
         $typeColor = $typeColorMap[$job->job_type] ?? '#8792a2';
+        $joinable = $job->isJoinableBy(auth()->id());
     @endphp
     <a href="{{ route('technician.activities.show', $job->id) }}" class="text-decoration-none">
         <div class="card mb-2" style="border-left: 4px solid {{ $typeColor }};">
@@ -27,6 +28,9 @@
                             <x-ui-icon name="calendar" size="13" />
                             {{ $job->scheduled_date->format('d M Y') }}
                         </p>
+                        @if($joinable)
+                            <p class="mb-0 mt-1 small fw-semibold" style="color:#B57900;">{{ optional($job->technician)->name }} is on this visit — tap to join</p>
+                        @endif
                     </div>
                     <span class="badge" style="background:{{ $statusColor }}; color:#fff;">{{ $statusLabel }}</span>
                 </div>

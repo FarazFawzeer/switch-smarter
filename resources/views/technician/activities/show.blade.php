@@ -6,6 +6,8 @@
         $labelMap = ['ppm' => 'Preventive Maintenance', 'casual_job' => 'Casual Job', 'repair' => 'Repair', 'breakdown' => 'Breakdown'];
         $color = $colorMap[$job->job_type];
         $label = $labelMap[$job->job_type];
+        // a teammate's PPM visit I haven't joined yet → I still need my own Start (photo + GPS)
+        $joining = $job->isJoinableBy(auth()->id());
     @endphp
 
     <style>
@@ -75,16 +77,16 @@
         @endif
 
         <p class="act-field-label mb-1">Date &amp; Time (Auto-captured)</p>
-        <p class="act-info-value mb-3">{{ $job->check_in_time?->format('d M Y | h:i A') ?? 'Not started yet' }}</p>
+        <p class="act-info-value mb-3">{{ $joining ? 'Not started yet' : ($job->check_in_time?->format('d M Y | h:i A') ?? 'Not started yet') }}</p>
 
-        @if($job->check_in_time && $job->check_in_lat)
+        @if(! $joining && $job->check_in_time && $job->check_in_lat)
             <div class="location-box" id="startLocationBox" data-lat="{{ $job->check_in_lat }}" data-lng="{{ $job->check_in_lng }}">
                 <x-ui-icon name="map-pin" />
                 <span>Started from: <span id="startLocationText">Loading address...</span></span>
             </div>
         @endif
 
-        @if($job->check_out_time && $job->check_out_lat)
+        @if(! $joining && $job->check_out_time && $job->check_out_lat)
             <div class="location-box" id="endLocationBox" data-lat="{{ $job->check_out_lat }}" data-lng="{{ $job->check_out_lng }}">
                 <x-ui-icon name="map-pin" />
                 <span>Completed from: <span id="endLocationText">Loading address...</span></span>
@@ -140,7 +142,7 @@
             </p>
         @endif
 
-        @if($job->status === 'completed')
+        @if($job->status === 'completed' && ! $joining)
             {{-- Read-only completed view --}}
             @if($job->start_photo)
                 <p class="act-field-label mb-1">Start Photo</p>
@@ -195,8 +197,15 @@
                 <img src="{{ storage_asset($job->signature_path) }}" class="img-fluid rounded mb-3" style="max-height:100px; background:#f5f7fa;">
             @endif
 
-        @elseif(! $job->check_in_time)
+        @elseif(! $job->check_in_time || $joining)
             {{-- STEP: Not started — must capture a start photo, which then auto-captures location + time --}}
+            @if($joining)
+                <div class="team-line">
+                    <x-ui-icon name="users" />
+                    <strong>{{ optional($job->technician)->name ?? 'A teammate' }}</strong> {{ $job->status === 'completed' ? 'completed' : 'started' }} this visit.
+                    Start below to join — the unit is counted once, your own times go to your timesheet.
+                </div>
+            @endif
             <p class="text-muted small mb-3">
                 Tap below to take a photo — your location and start time will be captured automatically right after.
             </p>

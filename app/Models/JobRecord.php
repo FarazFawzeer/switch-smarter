@@ -231,6 +231,12 @@ class JobRecord extends Model
                 $w->orWhere(fn ($p) => $p->whereNull('assigned_technician_id')->whereNull('parent_job_id')
                     ->where('job_type', 'ppm')
                     ->whereHas('contract', fn ($c) => $c->whereIn('route_id', $routeIds)));
+                // a teammate already started my route's visit → it stays visible so I can JOIN it
+                $w->orWhere(fn ($t) => $t->whereNull('parent_job_id')->where('job_type', 'ppm')
+                    ->whereNotNull('assigned_technician_id')->where('assigned_technician_id', '!=', $technician->id)
+                    ->whereNotNull('check_in_time')->whereIn('status', ['in_progress', 'on_hold'])
+                    ->whereHas('contract', fn ($c) => $c->whereIn('route_id', $routeIds))
+                    ->whereDoesntHave('helpers', fn ($h) => $h->where('assigned_technician_id', $technician->id)));
             }
         });
     }
@@ -254,6 +260,13 @@ class JobRecord extends Model
     public function isRoutePool(): bool
     {
         return $this->job_type === 'ppm' && ! $this->assigned_technician_id && ! $this->parent_job_id;
+    }
+
+    /** A teammate's PPM visit this technician can join (it is not his own row). */
+    public function isJoinableBy(?int $technicianId): bool
+    {
+        return $this->job_type === 'ppm' && ! $this->parent_job_id && $this->assigned_technician_id
+            && (int) $this->assigned_technician_id !== (int) $technicianId;
     }
 
     /** Is this job's project on one of the technician's routes? */
