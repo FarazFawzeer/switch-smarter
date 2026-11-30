@@ -572,10 +572,7 @@
                 label.textContent = 'Take Photo & Start';
                 startPhotoInput.value = '';
                 // Rev 9: an activity is still open → offer to go straight to it
-                if (err.openUrl && confirm(err.message.replace(/<br>/g, '
-') + '
-
-Open that activity now?')) {
+                if (err.openUrl && confirm(err.message.replace(/<br>/g, ' ') + ' — Open that activity now?')) {
                     window.location.href = err.openUrl;
                     return;
                 }

@@ -167,9 +167,7 @@
                     // Rev 9: an activity is still open → offer to go straight to it
                     if (data.open_url) {
                         card.style.opacity = ''; card.style.pointerEvents = '';
-                        if (confirm(msg + '
-
-Open that activity now?')) window.location.href = data.open_url;
+                        if (confirm(msg + ' — Open that activity now?')) window.location.href = data.open_url;
                         return;
                     }
                     throw new Error(msg);
