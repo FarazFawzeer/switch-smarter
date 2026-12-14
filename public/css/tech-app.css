@@ -22,7 +22,7 @@ html[data-bs-theme="dark"] .technician-app {
     --ta-graphite: linear-gradient(150deg, #2B2B2F 0%, #222225 58%, #1C1C1F 100%);
     --ta-card-shadow: none;
 }
-.technician-app .page-content { padding: 0 !important; margin: 0 !important; min-height: 0 !important; }
+.technician-app .page-content { padding: 0 !important; margin: 0 auto !important; max-width: none !important; width: 100%; min-height: 0 !important; }
 .technician-app .page-content > .container-fluid { max-width: 560px; margin: 0 auto; padding: 0 20px; }
 .technician-app .footer { display: none !important; }
 
@@ -226,6 +226,7 @@ html[data-bs-theme="dark"] .ta-fab { background: #F5F5F7; color: #16161A !import
 }
 @media (max-width: 359px) {
     .technician-app .page-content > .container-fluid { padding: 0 16px; }
+    .ta-actionbar { padding: 0 16px; }
     .ta-tab { min-width: 40px; padding: 0 8px; }
     .ta-hero-num strong { font-size: 36px; }
     .ta-ring { width: 66px; height: 66px; }
@@ -396,9 +397,9 @@ html[data-bs-theme="dark"] .ta-btn.is-accent { background: #E8601C; color: #fff 
 /* sticky action bar (activity screen) */
 .ta-actionbar {
     position: fixed; z-index: 950; left: 0; right: 0; bottom: calc(86px + env(safe-area-inset-bottom));
-    display: flex; justify-content: center; padding: 0 16px; pointer-events: none;
+    display: flex; justify-content: center; padding: 0 20px; pointer-events: none;   /* same edge as the cards */
 }
-.ta-actionbar-inner { pointer-events: auto; width: 100%; max-width: 528px; display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; padding: 8px;
+.ta-actionbar-inner { pointer-events: auto; width: 100%; max-width: 520px; display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; padding: 8px;
     border-radius: 999px; background: color-mix(in srgb, var(--ui-surface) 94%, transparent);
     -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
     border: 1px solid var(--ui-border); box-shadow: 0 18px 36px -18px rgba(28, 26, 22, .35); }
@@ -429,7 +430,7 @@ html[data-bs-theme="dark"] .technician-app .pagination .active > .page-link { ba
 .ta-profile h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.02em; color: var(--ui-text); }
 .ta-profile p { margin: 4px 0 0; font-size: 13.5px; color: var(--ui-muted); }
 .ta-brandline { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0 6px; color: var(--ui-faint); font-size: 11.5px; }
-.ta-brandline img { height: 22px; width: auto; opacity: .55; filter: grayscale(1); }
+.ta-brandline img { height: 24px; width: auto; }   /* the real logo, in its own colours */
 .ta-brandline .on-dark { display: none; }
 html[data-bs-theme="dark"] .ta-brandline .on-light { display: none; }
 html[data-bs-theme="dark"] .ta-brandline .on-dark { display: block; }

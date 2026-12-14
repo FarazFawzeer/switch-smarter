@@ -35,8 +35,8 @@
 <link rel="apple-touch-icon" href="{{ asset('images/app/apple-touch-icon.png') }}">
 
 <!-- App favicon -->
-<link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/app/favicon-32.png') }}">
-<link rel="shortcut icon" href="{{ asset('images/favicon.ico') }}">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/app/favicon-32.png') }}?v={{ @filemtime(public_path('images/app/favicon-32.png')) }}">
+<link rel="shortcut icon" href="{{ asset('images/favicon.ico') }}?v={{ @filemtime(public_path('images/favicon.ico')) }}">
 <script>
     // app worker (public/sw.js): offline screen + faster loading of the app's own files. Pages/data are never cached.
     if ('serviceWorker' in navigator && window.isSecureContext) {
