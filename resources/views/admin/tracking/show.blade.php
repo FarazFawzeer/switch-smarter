@@ -4,8 +4,8 @@
     @include('layouts.partials.page-title', ['title' => 'Timesheets', 'subtitle' => 'Job Detail'])
 
     <style>
-        .jt-field-label { font-size: 12px; color: #8792a2; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
-        .jt-field-value { font-size: 14px; color: #16233b; font-weight: 500; }
+        .jt-field-label { font-size: 12px; color: var(--ui-muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
+        .jt-field-value { font-size: 14px; color: var(--ui-text); font-weight: 500; }
         .jt-approval-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; }
         .jt-approval-tag.approved { background: rgba(46,158,91,0.10); color: #2E9E5B; }
         .jt-approval-tag.pending { background: rgba(240,162,2,0.10); color: #F0A202; }
@@ -31,7 +31,7 @@
                         </h5>
                     </div>
                     <div class="d-flex gap-2">
-                        <span class="jt-type-pill" style="background:{{ $workTypeColor }};">{{ $workTypeLabelMap[$job->job_type] ?? ucfirst($job->job_type) }}</span>
+                        <span class="jt-type-pill ui-tint" style="--c: {{ $workTypeColor }};">{{ $workTypeLabelMap[$job->job_type] ?? ucfirst($job->job_type) }}</span>
                         <span class="badge" style="background:{{ $job->status === 'completed' ? '#2E9E5B' : '#17A2B8' }}; color:#fff;">
                             {{ $job->status === 'on_hold' ? 'Work Saved' : ucfirst(str_replace('_',' ', $job->status)) }}
                         </span>

@@ -175,7 +175,7 @@
             const messageBox = document.getElementById('message');
 
             function showError(msg) {
-                messageBox.innerHTML = `<div class="alert alert-danger">${msg}</div>`;
+                ssDialog.errors(msg);
             }
 
             @if (!$job->check_in_time)

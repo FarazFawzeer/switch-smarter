@@ -18,6 +18,8 @@ use Illuminate\Validation\Rule;
 
 class ContractSchedulingController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     /** SQL: distinct units of a contract that have at least one PPM visit (orphan visits excluded). */
     // Rev 9: only visits PLANNED by the office count — never a PPM a technician started on his own
     private const SCHEDULED_UNITS_SQL = "(SELECT COUNT(DISTINCT j.elevator_unit_id) FROM jobs_records j
@@ -36,11 +38,12 @@ class ContractSchedulingController extends Controller
         $routes = \App\Models\Route::orderBy('route_no')->get();
         $technicians = User::where('type', 'Technician')->select('id', 'name', 'supervisor_id')->orderBy('name')->get();
 
-        // Route first: nothing is listed until a route (or "All routes") is chosen
-        $routeId = $request->input('route_id');
-        $needsRoute = blank($routeId);
+        // Every route is listed by default; the route filter narrows it down
+        $routeId = $request->input('route_id') ?: 'all';
+        $export = $this->wantsExport($request);
+        $needsRoute = false;
 
-        if ($view === 'calendar') {
+        if ($view === 'calendar' && ! $export) {
             return $this->calendarView($request, $engineers, $routes, $technicians, $supervisors)->with('needsRoute', $needsRoute);
         }
 
@@ -107,6 +110,24 @@ class ContractSchedulingController extends Controller
         $sort = $request->get('sort', 'project_name');
         $dir = $request->get('dir', 'asc') === 'desc' ? 'desc' : 'asc';
         $query->orderBy(in_array($sort, $sortable) ? $sort : 'project_name', $dir);
+
+        if ($export) {
+            return $this->exportListing($query, 'PPM Scheduling', [
+                'Project'          => 'project_name',
+                'Location'         => 'location',
+                'Contract No'      => 'contract_number',
+                'Route'            => 'route.route_no',
+                'Engineer'         => 'engineer.name',
+                'Supervisor'       => 'supervisor.name',
+                'Technicians'      => 'technician_names',
+                'Units'            => fn ($c) => (int) $c->total_units_count,
+                'Scheduled (month)' => fn ($c) => (int) $c->scheduled_units_count,
+                'Not Scheduled'    => fn ($c) => max(0, (int) $c->total_units_count - (int) $c->scheduled_units_count),
+                'Status'           => fn ($c) => (int) $c->total_units_count === 0 ? 'No units'
+                    : ((int) $c->scheduled_units_count === 0 ? 'Not scheduled'
+                    : ((int) $c->scheduled_units_count < (int) $c->total_units_count ? 'Partly scheduled' : 'Fully scheduled')),
+            ]);
+        }
 
         $contracts = $query->paginate(20)->withQueryString();
 
@@ -182,9 +203,6 @@ class ContractSchedulingController extends Controller
 
         if ($request->filled('route_id') && $request->input('route_id') !== 'all') {
             $query->whereHas('contract', fn($q) => $q->where('route_id', $request->input('route_id')));
-        }
-        if (blank($request->input('route_id'))) {
-            $query->whereRaw('1 = 0'); // route first — the calendar stays empty until one is chosen
         }
 
         if ($request->filled('supervisor_id')) {

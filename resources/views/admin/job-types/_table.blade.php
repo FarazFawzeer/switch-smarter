@@ -2,9 +2,9 @@
     .jt-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
     .jt-stat-icon { width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
     .jt-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
-    .jt-table thead th { background: #F5F7FA; color: #56606f; font-weight: 600; padding: 10px 12px; border-bottom: 1px solid #e7e9ee; white-space: nowrap; }
-    .jt-table tbody td { padding: 10px 12px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
-    .jt-table tbody tr:hover { background: #FAFBFD; }
+    .jt-table thead th { background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
+    .jt-table tbody td { padding: 10px 12px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
+    .jt-table tbody tr:hover { background: var(--ui-raised); }
     .jt-pill { display: inline-block; padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #fff; }
     .jt-month-select { font-weight: 700; font-size: 14px; }
 </style>
@@ -13,7 +13,7 @@
 <div class="card jt-card mb-3">
     <div class="card-body py-3">
         <form method="GET" action="{{ route($routeName) }}" id="monthForm" class="d-flex align-items-center gap-2 flex-wrap">
-            <iconify-icon icon="solar:calendar-mark-outline" style="font-size: 20px; color:#2E5AAC;"></iconify-icon>
+            <iconify-icon icon="solar:calendar-mark-outline" style="font-size: 20px; color:var(--ui-accent);"></iconify-icon>
             <select name="month" class="form-select form-select-sm jt-month-select filter-auto" style="width: 150px;">
                 @foreach($monthOptions as $num => $name)
                     <option value="{{ $num }}" {{ $month == $num ? 'selected' : '' }}>{{ $name }}</option>
@@ -25,7 +25,7 @@
                 @endforeach
             </select>
             @if($searchAllMonths)
-                <span class="small fw-semibold" style="color:#2E5AAC;">
+                <span class="small fw-semibold" style="color:var(--ui-accent);">
                     Showing matches from all months — clear the column filters to go back to {{ \Illuminate\Support\Carbon::create()->month($month)->format('F') }} {{ $year }}.
                 </span>
             @else
@@ -36,11 +36,11 @@
 </div>
 
 {{-- Summary --}}
-<div class="row g-3 mb-3">
-    <div class="col-6 col-md-2">
+<div class="row g-3 mb-3 ss-stats-6">
+    <div class="col-6 col-md-4">
         <div class="card jt-card">
             <div class="card-body d-flex align-items-center gap-2">
-                <div class="jt-stat-icon" style="background: rgba(46,90,172,0.10); color:#2E5AAC;">
+                <div class="jt-stat-icon" style="background: var(--ui-accent-soft); color:var(--ui-accent);">
                     <iconify-icon icon="solar:clipboard-list-outline"></iconify-icon>
                 </div>
                 <div>
@@ -50,7 +50,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md-4">
         <div class="card jt-card">
             <div class="card-body d-flex align-items-center gap-2">
                 <div class="jt-stat-icon" style="background: rgba(46,158,91,0.10); color:#2E9E5B;">
@@ -63,7 +63,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md-4">
         <div class="card jt-card">
             <div class="card-body d-flex align-items-center gap-2">
                 <div class="jt-stat-icon" style="background: rgba(23,162,184,0.10); color:#17A2B8;">
@@ -76,7 +76,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md-4">
         <div class="card jt-card">
             <div class="card-body d-flex align-items-center gap-2">
                 <div class="jt-stat-icon" style="background: rgba(240,162,2,0.10); color:#F0A202;">
@@ -89,7 +89,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md-4">
         <div class="card jt-card">
             <div class="card-body d-flex align-items-center gap-2">
                 <div class="jt-stat-icon" style="background: rgba(214,69,69,0.10); color:#D64545;">
@@ -103,10 +103,10 @@
         </div>
     </div>
     @if($jobType === 'casual_job')
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
             <div class="card jt-card">
                 <div class="card-body d-flex align-items-center gap-2">
-                    <div class="jt-stat-icon" style="background: rgba(46,90,172,0.10); color:#2E5AAC;">
+                    <div class="jt-stat-icon" style="background: var(--ui-accent-soft); color:var(--ui-accent);">
                         <iconify-icon icon="solar:dollar-outline"></iconify-icon>
                     </div>
                     <div>
@@ -117,7 +117,7 @@
             </div>
         </div>
     @else
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
             <div class="card jt-card">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="jt-stat-icon" style="background: rgba(135,146,162,0.10); color:#8792a2;">
@@ -267,7 +267,7 @@
                                 {{ $job->description ?? '—' }}
                             </span>
                         </td>
-                        <td><span class="jt-pill" style="background:{{ $statusColor }};">{{ $statusLabel }}</span></td>
+                        <td><span class="jt-pill ui-tint" style="--c: {{ $statusColor }};">{{ $statusLabel }}</span></td>
                         <td class="text-center text-nowrap">
                             <a href="{{ route('admin.job-types.show', $job->id) }}" class="btn btn-sm btn-outline-primary">View</a>
                         </td>

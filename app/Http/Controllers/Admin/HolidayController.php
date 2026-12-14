@@ -13,11 +13,21 @@ use Illuminate\Support\Facades\Validator;
  */
 class HolidayController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     public function index(Request $request)
     {
         $year = (int) $request->get('year', now()->year);
 
         $holidays = Holiday::whereYear('date', $year)->orderBy('date')->get();
+
+        if ($this->wantsExport($request)) {
+            return $this->exportListing($holidays, 'Holidays ' . $year, [
+                'Date'    => 'date',
+                'Day'     => fn ($h) => $h->date?->format('l'),
+                'Holiday' => 'name',
+            ]);
+        }
 
         $years = Holiday::selectRaw('DISTINCT YEAR(date) as y')->pluck('y')
             ->push(now()->year)->push(now()->year + 1)

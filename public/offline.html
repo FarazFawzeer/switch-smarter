@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEEEEB">
+<title>Offline - SWITCH</title>
+<style>
+    :root { color-scheme: light dark; }
+    html, body { margin: 0; height: 100%; }
+    body { display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box;
+        background: #EEEEEB; color: #16161A; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; text-align: center; }
+    .box { max-width: 320px; }
+    img { width: 64px; height: 64px; border-radius: 16px; display: block; margin: 0 auto 22px; }
+    h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 8px; }
+    p { font-size: 15px; line-height: 1.5; color: #6B6B73; margin: 0 0 26px; }
+    button { appearance: none; border: 0; border-radius: 16px; height: 50px; padding: 0 28px; min-width: 180px;
+        background: #16161A; color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:active { transform: scale(.98); }
+    @media (prefers-color-scheme: dark) {
+        body { background: #141415; color: #ECECEE; } p { color: #9A9AA2; } button { background: #F5F5F7; color: #16161A; }
+    }
+</style>
+</head>
+<body>
+<div class="box">
+    <img src="images/app/icon-192.png" alt="">
+    <h1>You're offline</h1>
+    <p>Check your signal or Wi-Fi. Anything you were typing is still on the previous screen.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+</div>
+<script>window.addEventListener('online', function () { location.reload(); });</script>
+</body>
+</html>

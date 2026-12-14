@@ -72,8 +72,8 @@
                     @endif
                 </div>
                 <style>
-                    .sc-route-team { border: 1px solid var(--ss-border, #e2e6ec); border-radius: 12px; padding: 12px 14px; background: var(--ss-surface-2, #F5F7FA); }
-                    .sc-team-chip { display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; padding: 4px 10px 4px 6px; margin: 3px 6px 3px 0; border-radius: 8px; background: var(--ss-surface, #fff); border: 1px solid var(--ss-border, #e2e6ec); color: var(--ss-text, #16233b); }
+                    .sc-route-team { border: 1px solid var(--ss-border, var(--ui-border)); border-radius: 12px; padding: 12px 14px; background: var(--ss-surface-2, #F5F7FA); }
+                    .sc-team-chip { display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; padding: 4px 10px 4px 6px; margin: 3px 6px 3px 0; border-radius: 8px; background: var(--ss-surface, #fff); border: 1px solid var(--ss-border, var(--ui-border)); color: var(--ss-text, #16233b); }
                 </style>
 
                 <div class="row">
@@ -168,10 +168,7 @@
                 .then(data => {
                     let messageBox = document.getElementById('message');
                     if (data.success) {
-                        messageBox.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
-                        setTimeout(() => {
-                            window.location.href = data.redirect;
-                        }, 1200);
+                        ssDialog.done(data.message, data.redirect);
                     } else {
                         messageBox.innerHTML = '';
                         ssFormErrors(form, data.errors || { general: [data.message || 'Could not save.'] });
@@ -182,8 +179,7 @@
                     }
                 })
                 .catch(error => {
-                    document.getElementById('message').innerHTML =
-                        `<div class="alert alert-danger">Error: ${error}</div>`;
+                    ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                 });
         });
     </script>

@@ -1,15 +1,15 @@
 @extends('layouts.vertical', ['subtitle' => 'PPM Scheduling'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Scheduling', 'subtitle' => 'PPM Scheduling'])
+    @include('layouts.partials.page-title', ['title' => 'Scheduling', 'subtitle' => 'PPM Scheduling', 'export' => true])
 
     <style>
         .sc-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
-        .sc-intro { background: #F5F7FA; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; font-size: 13px; color: #56606f; display: flex; align-items: flex-start; gap: 10px; }
+        .sc-intro { background: var(--ui-raised); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; font-size: 13px; color: var(--ui-text-2); display: flex; align-items: flex-start; gap: 10px; }
         .sc-list-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
-        .sc-list-table thead th { background: #F5F7FA; color: #56606f; font-weight: 600; padding: 10px 12px; border-bottom: 1px solid #e7e9ee; white-space: nowrap; }
-        .sc-list-table tbody td { padding: 12px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
-        .sc-list-table tbody tr:hover { background: #FAFBFD; }
+        .sc-list-table thead th { background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
+        .sc-list-table tbody td { padding: 12px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
+        .sc-list-table tbody tr:hover { background: var(--ui-raised); }
         .sc-pill { display: inline-block; padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; min-width: 90px; text-align: center; }
         .sc-pill.scheduled { background: #2E9E5B; color: #fff; }
         .sc-pill.pending { background: #F0A202; color: #fff; }
@@ -23,29 +23,36 @@
             text-decoration: none; white-space: nowrap; transition: all .15s ease;
         }
         .sc-act-btn iconify-icon { font-size: 15px; }
-        .sc-act-btn.view { width: 78px; color: #2E5AAC; background: #fff; border: 1px solid #cfe0f6; }
-        .sc-act-btn.view:hover { background: #eaf0fb; border-color: #2E5AAC; }
-        .sc-act-btn.schedule { width: 106px; color: #fff; background: #2E5AAC; border: 1px solid #2E5AAC; }
+        .sc-act-btn.view { width: 78px; color: var(--ui-accent); background: var(--ui-surface); border: 1px solid var(--ui-border-strong); }
+        .sc-act-btn.view:hover { background: var(--ui-accent-soft); border-color: var(--ui-accent); }
+        .sc-act-btn.schedule { width: 106px; color: #fff; background: var(--ui-accent); border: 1px solid var(--ui-accent); }
         .sc-act-btn.schedule:hover { background: #1F4590; border-color: #1F4590; color: #fff; }
 
-        .sc-view-toggle { border: 1px solid #e7e9ee; border-radius: 8px; overflow: hidden; }
-        .sc-view-toggle a { padding: 6px 14px; font-size: 13px; color: #6b7280; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
-        .sc-view-toggle a.active { background: #2E5AAC; color: #fff; }
+        .sc-view-toggle { border: 1px solid var(--ui-border); border-radius: 8px; overflow: hidden; }
+        .sc-view-toggle a { padding: 6px 14px; font-size: 13px; color: var(--ui-text-2); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+        .sc-view-toggle a.active { background: var(--ui-accent); color: #fff; }
 
         /* Calendar */
         .sc-cal-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); overflow: hidden; }
-        .sc-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
-        .sc-cal-head { background: #F5F7FA; color: #56606f; font-weight: 700; font-size: 12px; text-align: center; padding: 10px 0; }
-        .sc-cal-day { min-height: 110px; border-right: 1px solid #f0f1f4; border-bottom: 1px solid #f0f1f4; padding: 6px; position: relative; }
-        .sc-cal-day.out-month { background: #FAFBFD; }
-        .sc-cal-day.out-month .sc-cal-daynum { color: #c3c9d1; }
-        .sc-cal-daynum { font-size: 12px; color: #56606f; font-weight: 600; margin-bottom: 4px; display: inline-block; }
-        .sc-cal-daynum.today { background: #2E5AAC; color: #fff; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .sc-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+        /* phones / small tablets: the month grid keeps a readable size and scrolls sideways inside its card */
+        @media (max-width: 991.98px) {
+            *:has(> .sc-cal-grid) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .sc-toolbar { width: 100%; }
+            .sc-toolbar > select { flex: 1 1 140px; width: auto !important; }
+            .sc-cal-grid { min-width: 760px; }
+        }
+        .sc-cal-head { background: var(--ui-raised); color: var(--ui-text-2); font-weight: 700; font-size: 12px; text-align: center; padding: 10px 0; }
+        .sc-cal-day { min-height: 110px; border-right: 1px solid var(--ui-border); border-bottom: 1px solid var(--ui-border); padding: 6px; position: relative; }
+        .sc-cal-day.out-month { background: var(--ui-raised); }
+        .sc-cal-day.out-month .sc-cal-daynum { color: var(--ui-faint); }
+        .sc-cal-daynum { font-size: 12px; color: var(--ui-text-2); font-weight: 600; margin-bottom: 4px; display: inline-block; }
+        .sc-cal-daynum.today { background: var(--ui-accent); color: #fff; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
         .sc-cal-pill {
             display: block; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px;
             margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none;
         }
-        .sc-cal-more { font-size: 10px; color: #8792a2; padding-left: 4px; }
+        .sc-cal-more { font-size: 10px; color: var(--ui-muted); padding-left: 4px; }
     </style>
 
     <div class="sc-intro">
@@ -76,7 +83,7 @@
             <div></div>
         @endif
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap sc-toolbar">
             <div class="sc-view-toggle d-flex">
                 <a href="{{ route('admin.scheduling.index', ['view' => 'calendar']) }}" class="{{ $view === 'calendar' ? 'active' : '' }}">
                     <iconify-icon icon="solar:calendar-outline"></iconify-icon> Calendar View
@@ -88,8 +95,7 @@
 
             @if($view === 'calendar')
                 <select name="route_id" form="calMonthForm" class="form-select form-select-sm filter-auto" style="width: 150px;">
-                    <option value="" {{ $needsRoute ? 'selected' : '' }} disabled>Select route…</option>
-                    <option value="all" {{ request('route_id') === 'all' ? 'selected' : '' }}>All routes</option>
+                    <option value="all" {{ in_array(request('route_id'), [null, '', 'all'], true) ? 'selected' : '' }}>All routes</option>
                     @foreach($routes as $route)
                         <option value="{{ $route->id }}" {{ request('route_id') == $route->id ? 'selected' : '' }}>{{ $route->route_no }}</option>
                     @endforeach
@@ -275,7 +281,7 @@
                                 <td>{{ $contract->technician_names ?: (optional($contract->technician)->name ?? '—') }}</td>
                                 <td>{{ $contract->scheduled_units_count ?? 0 }} / {{ $contract->total_units_count ?? 0 }}</td>
                                 <td>
-                                    <span class="sc-pill {{ $contractStatusClass }}">{{ $contractStatusLabel }}</span>
+                                    <span class="sc-pill ui-tint" style="--c: {{ ['scheduled' => '#2E9E5B', 'pending' => '#E08A00'][$contractStatusClass] ?? '#8792a2' }};">{{ $contractStatusLabel }}</span>
                                 </td>
                                 @php
                                     $canView = in_array($contract->scheduling_status, ['complete', 'partial']);

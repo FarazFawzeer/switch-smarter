@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class TeamController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     public function index(Request $request)
     {
         $view = $request->get('view', 'master');
@@ -29,7 +31,7 @@ class TeamController extends Controller
 
         // Any column filter shows the Employee Master list (the organisation tree has no columns)
         $filterKeys = ['search', 'type', 'employee_id', 'name', 'reports_to', 'route_id', 'work_category', 'unassigned'];
-        if (collect($filterKeys)->contains(fn ($k) => $request->filled($k))) {
+        if (collect($filterKeys)->contains(fn ($k) => $request->filled($k)) || $this->wantsExport($request)) {
             $view = 'master';
         }
 
@@ -80,6 +82,22 @@ class TeamController extends Controller
                 $query->orderByRaw("FIELD(type, 'Manager', 'Engineer', 'Supervisor', 'Technician') {$dir}")->orderBy('name');
             } else {
                 $query->orderBy($sort, $dir);
+            }
+
+            if ($this->wantsExport($request)) {
+                return $this->exportListing($query, 'Team', [
+                    'Employee ID'    => 'employee_id',
+                    'Name'           => 'name',
+                    'Role'           => 'type',
+                    'Email'          => 'email',
+                    'Contact No'     => fn ($u) => $u->contact_no ?: $u->telephone,
+                    'Reports To'     => fn ($u) => $u->type === 'Supervisor' ? optional($u->engineer)->name : optional($u->supervisor)->name,
+                    'Route(s)'       => fn ($u) => $u->routes->pluck('route_no')->implode(', '),
+                    'Work Category'  => fn ($u) => $u->type === 'Technician'
+                        ? collect($u->workCategories())->map(fn ($c) => \App\Models\User::WORK_CATEGORIES[$c] ?? $c)->implode(', ') : '',
+                    'Shift'          => 'shift.name',
+                    'Active'         => fn ($u) => $u->active === null ? '' : ((bool) $u->active ? 'Yes' : 'No'),
+                ]);
             }
 
             $team = $query->paginate(25)->withQueryString();
@@ -208,7 +226,7 @@ class TeamController extends Controller
 
         return response()->json([
             'success' => true,
-            'message'  => 'Team member created successfully!',
+            'message'  => 'Team member created.',
             'redirect' => route('admin.team.show', $user->id),
         ]);
     }
@@ -291,7 +309,7 @@ class TeamController extends Controller
 
         return response()->json([
             'success'  => true,
-            'message'  => 'Team member updated successfully!',
+            'message'  => 'Team member updated.',
             'redirect' => route('admin.team.show', $team->id),
         ]);
     }
@@ -320,7 +338,7 @@ class TeamController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Team member deleted successfully!'
+            'message' => 'Team member deleted.'
         ]);
     }
 
@@ -373,6 +391,7 @@ class TeamController extends Controller
         }
 
         return Validator::make($request->all(), $rules, [
+            'name.required'              => 'Full name is required.',
             'name.regex'                 => 'Name may only contain letters, spaces, hyphens, and periods.',
             'employee_id.required'       => 'Employee ID is required.',
             'employee_id.unique'         => 'This Employee ID is already in use.',

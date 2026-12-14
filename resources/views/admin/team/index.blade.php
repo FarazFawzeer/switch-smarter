@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Team'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Team', 'subtitle' => 'Team'])
+    @include('layouts.partials.page-title', ['title' => 'Team', 'subtitle' => 'Team', 'export' => true])
 
     @php
         $roleColors = [
@@ -16,10 +16,10 @@
 
     <style>
                 .tm-role-badge { font-weight: 600; }
-        .tm-wc { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: #eef1f6; color: #56606f; white-space: nowrap; }
+        .tm-wc { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--ui-raised); color: var(--ui-text-2); white-space: nowrap; }
         .tm-wc.bd { background: rgba(214,69,69,0.10); color: #c23b3b; }
         .tm-wc.ppm { background: rgba(46,107,216,0.10); color: #2E6BD8; }
-        .tm-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #56606f; }
+        .tm-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--ui-text-2); }
         .tm-legend span { display: inline-flex; align-items: center; }
                         a.tm-name.role-name { display: flex; width: fit-content; }
         .tm-stat-card {
@@ -50,7 +50,7 @@
             font-weight: 600;
             letter-spacing: 0.03em;
             text-transform: uppercase;
-            color: #8792a2;
+            color: var(--ui-muted);
         }
 
         .tm-row {
@@ -58,26 +58,26 @@
         }
 
         .tm-row+.tm-row {
-            border-top: 1px solid #eef0f4;
+            border-top: 1px solid var(--ui-border);
         }
 
         .tm-name {
             font-weight: 600;
-            color: #16233b;
+            color: var(--ui-text);
         }
 
         .tm-name:hover {
-            color: #2E5AAC;
+            color: var(--ui-accent);
         }
 
         .tm-sub {
             font-size: 12px;
-            color: #8792a2;
+            color: var(--ui-muted);
         }
 
         .tm-accordion-btn {
             border: none !important;
-            background: #fff !important;
+            background: var(--ui-surface) !important;
             box-shadow: none !important;
             border-radius: 12px !important;
             padding: 14px 16px;
@@ -92,17 +92,17 @@
         }
 
         .tm-accordion-item .accordion-body {
-            background: #FAFBFD;
-            border-top: 1px solid #eef0f4;
+            background: var(--ui-raised);
+            border-top: 1px solid var(--ui-border);
         }
 
         .tm-pill {
-            background: #F5F7FA;
+            background: var(--ui-raised);
             border-radius: 20px;
             padding: 4px 12px;
             font-size: 12px;
             font-weight: 600;
-            color: #6b7280;
+            color: var(--ui-text-2);
             display: inline-block;
         }
 
@@ -113,8 +113,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            border: 1px solid #e7e9ee;
-            color: #6b7280;
+            border: 1px solid var(--ui-border);
+            color: var(--ui-text-2);
             transition: all .15s ease;
         }
 
@@ -125,15 +125,15 @@
         }
 
         .tm-icon-btn.primary:hover {
-            background: #eaf0fb;
-            color: #2E5AAC;
-            border-color: #cfe0f6;
+            background: var(--ui-accent-soft);
+            color: var(--ui-accent);
+            border-color: var(--ui-border-strong);
         }
 
         .supervisor-toggle .supervisor-chevron {
             transition: transform 0.15s ease;
             font-size: 14px;
-            color: #8792a2;
+            color: var(--ui-muted);
         }
 
         .supervisor-toggle[aria-expanded="true"] .supervisor-chevron {
@@ -141,7 +141,7 @@
         }
 
         .tm-view-toggle {
-            border: 1px solid #e7e9ee;
+            border: 1px solid var(--ui-border);
             border-radius: 8px;
             overflow: hidden;
         }
@@ -149,7 +149,7 @@
         .tm-view-toggle a {
             padding: 6px 14px;
             font-size: 13px;
-            color: #6b7280;
+            color: var(--ui-text-2);
             text-decoration: none;
             display: inline-flex;
             align-items: center;
@@ -157,7 +157,7 @@
         }
 
         .tm-view-toggle a.active {
-            background: #2E5AAC;
+            background: var(--ui-accent);
             color: #fff;
         }
 
@@ -169,11 +169,11 @@
         }
 
         .tm-master-table thead th {
-            background: #F5F7FA;
-            color: #56606f;
+            background: var(--ui-raised);
+            color: var(--ui-text-2);
             font-weight: 600;
             padding: 10px 12px;
-            border-bottom: 1px solid #e7e9ee;
+            border-bottom: 1px solid var(--ui-border);
             white-space: nowrap;
         }
 
@@ -183,17 +183,17 @@
         }
 
         .tm-master-table thead th a:hover {
-            color: #2E5AAC;
+            color: var(--ui-accent);
         }
 
         .tm-master-table tbody td {
             padding: 10px 12px;
-            border-bottom: 1px solid #f0f1f4;
+            border-bottom: 1px solid var(--ui-border);
             vertical-align: middle;
         }
 
         .tm-master-table tbody tr:hover {
-            background: #FAFBFD;
+            background: var(--ui-raised);
         }
 
         .tm-status-pill {
@@ -212,7 +212,7 @@
         <div class="col-6 col-md-3">
             <div class="card tm-stat-card">
                 <div class="card-body d-flex align-items-center gap-2">
-                    <div class="tm-stat-icon" style="background: rgba(46,90,172,0.10); color: #2E5AAC;">
+                    <div class="tm-stat-icon" style="background: var(--ui-accent-soft); color: var(--ui-accent);">
                         <iconify-icon icon="solar:user-check-outline"></iconify-icon>
                     </div>
                     <div>
@@ -354,7 +354,7 @@
                                         <span class="text-muted">—</span>
                                     @endforelse
                                 </td>
-                                <td><span class="tm-status-pill">Active</span></td>
+                                <td><span class="tm-status-pill ui-tint" style="--c: #2E9E5B;">Active</span></td>
                                 <td class="text-center">
                                     <div class="d-flex justify-content-center gap-2">
                                         <a href="{{ route('admin.team.show', $member->id) }}" class="tm-icon-btn"
@@ -397,7 +397,7 @@
                     @foreach ($managers as $manager)
                         <div class="tm-row d-flex justify-content-between align-items-center">
                             <div class="d-flex align-items-center gap-2">
-                                <img src="{{ user_avatar($manager->image_path) }}"
+                                <img src="{{ user_avatar($manager->image_path, $manager->name) }}"
                                     class="avatar-sm rounded-circle">
                                 <div>
                                     <a href="{{ route('admin.team.show', $manager->id) }}"
@@ -425,7 +425,7 @@
                             data-bs-toggle="collapse" data-bs-target="#engineer-{{ $engineer->id }}">
                             <div class="d-flex align-items-center justify-content-between w-100 me-2">
                                 <div class="d-flex align-items-center gap-3">
-                                    <img src="{{ user_avatar($engineer->image_path) }}"
+                                    <img src="{{ user_avatar($engineer->image_path, $engineer->name) }}"
                                         class="avatar-sm rounded-circle">
                                     <div>
                                         <span class="tm-name role-name"><x-role-bar type="Engineer" />{{ $engineer->name }}</span>
@@ -456,7 +456,7 @@
                                         <div class="d-flex align-items-center gap-2">
                                             <iconify-icon icon="solar:alt-arrow-right-outline"
                                                 class="supervisor-chevron"></iconify-icon>
-                                            <img src="{{ user_avatar($supervisor->image_path) }}"
+                                            <img src="{{ user_avatar($supervisor->image_path, $supervisor->name) }}"
                                                 class="avatar-sm rounded-circle">
                                             <div>
                                                 <a href="{{ route('admin.team.show', $supervisor->id) }}"
@@ -479,7 +479,7 @@
                                             @forelse($supervisor->technicians as $technician)
                                                 <div class="tm-row tm-tech-row d-flex justify-content-between align-items-center">
                                                     <div class="d-flex align-items-center gap-2">
-                                                        <img src="{{ user_avatar($technician->image_path) }}"
+                                                        <img src="{{ user_avatar($technician->image_path, $technician->name) }}"
                                                             class="avatar-sm rounded-circle">
                                                         <div>
                                                             <a href="{{ route('admin.team.show', $technician->id) }}"
@@ -567,15 +567,13 @@
                             .then(response => response.json())
                             .then(data => {
                                 if (data.success) {
-                                    Swal.fire('Deleted!', data.message, 'success').then(() =>
-                                        location.reload());
+                                    ssDialog.done(data.message, 'reload');
                                 } else {
-                                    Swal.fire('Error!', data.message || 'Something went wrong!',
-                                        'error');
+                                    ssDialog.alert({ type: 'error', title: 'Could not delete', message: data.message || 'Please try again.' });
                                 }
                             })
                             .catch(error => {
-                                Swal.fire('Error!', 'Something went wrong!', 'error');
+                                ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                             });
                     }
                 });

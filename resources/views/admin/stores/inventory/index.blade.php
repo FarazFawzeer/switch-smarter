@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Inventory'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Inventory'])
+    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Inventory', 'export' => true])
     @include('admin.stores._styles')
 
     @php
@@ -9,9 +9,6 @@
         $stockOptions = ['low' => 'Low stock', 'out' => 'Out of stock', 'ok' => 'In stock'];
     @endphp
 
-    @if (session('success'))
-        <div class="alert alert-success py-2">{{ session('success') }}</div>
-    @endif
 
     <div class="row g-2 mb-3">
         <div class="col-6 col-lg">

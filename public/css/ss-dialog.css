@@ -1,0 +1,195 @@
+/*
+ * SWITCH dialogs — one pop-up design for the whole system (office + technician app).
+ * Used by public/js/ss-dialog.js (its own dialogs) and applied to every SweetAlert pop-up (.ssd-swal).
+ */
+:root {
+    --ssd-surface: #FFFFFF;
+    --ssd-text: #101828;
+    --ssd-muted: #475467;
+    --ssd-border: #E4E7EC;
+    --ssd-soft: #F9FAFB;
+    --ssd-primary: #E8601C;
+    --ssd-primary-hover: #D4540F;
+    --ssd-danger: #D92D20;
+    --ssd-danger-hover: #B42318;
+    --ssd-success: #079455;
+    --ssd-success-hover: #067647;
+    --ssd-backdrop: rgba(16, 24, 40, 0.48);
+    --ssd-shadow: 0 24px 48px -12px rgba(16, 24, 40, 0.28), 0 0 0 1px rgba(16, 24, 40, 0.04);
+}
+html[data-bs-theme="dark"] {
+    --ssd-surface: #17212C;
+    --ssd-text: #E6EDF5;
+    --ssd-muted: #A3B1C2;
+    --ssd-border: #2A3A4B;
+    --ssd-soft: #1D2935;
+    --ssd-primary: #FF7A33;
+    --ssd-primary-hover: #FF8C4D;
+    --ssd-backdrop: rgba(3, 7, 14, 0.66);
+    --ssd-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* ---------- own dialog ---------- */
+.ssd-backdrop {
+    position: fixed; inset: 0; z-index: 2000; background: var(--ssd-backdrop);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    opacity: 0; transition: opacity .16s ease;
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.ssd-backdrop.ssd-in { opacity: 1; }
+.ssd {
+    width: 100%; max-width: 440px; background: var(--ssd-surface); color: var(--ssd-text);
+    border-radius: 14px; box-shadow: var(--ssd-shadow); padding: 22px 24px 20px;
+    font-family: inherit; text-align: left;
+    transform: translateY(6px) scale(.98); transition: transform .18s cubic-bezier(.2, .8, .2, 1);
+}
+.ssd-backdrop.ssd-in .ssd { transform: none; }
+.ssd-head { display: flex; gap: 14px; align-items: flex-start; }
+.ssd-main { flex: 1; min-width: 0; padding-top: 1px; }
+.ssd-title { font-size: 16.5px; font-weight: 600; line-height: 1.35; margin: 8px 0 0; color: var(--ssd-text); }
+.ssd-body { font-size: 14px; line-height: 1.55; color: var(--ssd-muted); margin-top: 6px; word-wrap: break-word; }
+.ssd-body p { margin: 0 0 6px; }
+.ssd-body p:last-child { margin-bottom: 0; }
+
+/* the coloured icon: a soft ring, like modern product UIs */
+.ssd-icon {
+    width: 40px; height: 40px; min-width: 40px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.ssd-icon svg { width: 20px; height: 20px; }
+.ssd-icon-error    { color: var(--ssd-danger);  background: rgba(217, 45, 32, 0.10);  box-shadow: 0 0 0 6px rgba(217, 45, 32, 0.05); }
+.ssd-icon-warning  { color: #DC6803;            background: rgba(247, 144, 9, 0.12);  box-shadow: 0 0 0 6px rgba(247, 144, 9, 0.06); }
+.ssd-icon-success  { color: var(--ssd-success); background: rgba(7, 148, 85, 0.10);   box-shadow: 0 0 0 6px rgba(7, 148, 85, 0.05); }
+.ssd-icon-info,
+.ssd-icon-question { color: var(--ssd-primary); background: rgba(46, 90, 172, 0.10);  box-shadow: 0 0 0 6px rgba(46, 90, 172, 0.05); }
+
+/* validation messages: one tidy list */
+.ssd-list {
+    list-style: none; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px;
+    background: rgba(217, 45, 32, 0.05); border: 1px solid rgba(217, 45, 32, 0.14);
+}
+.ssd-list { max-height: 40vh; overflow-y: auto; }
+.ssd-list li { position: relative; padding-left: 16px; font-size: 13.5px; line-height: 1.5; color: var(--ssd-text); }
+.ssd-list li + li { margin-top: 5px; }
+.ssd-list li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--ssd-danger); }
+
+.ssd-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+/* buttons (also used on SweetAlert pop-ups) */
+.ssd-btn {
+    appearance: none; border: 1px solid transparent; border-radius: 9px; cursor: pointer;
+    min-height: 40px; padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+    margin: 0 !important;
+}
+.ssd-btn:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(46, 90, 172, 0.22); }
+.ssd-btn-primary { background: var(--ssd-primary); color: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08); }
+.ssd-btn-primary:hover { background: var(--ssd-primary-hover); color: #fff; }
+.ssd-btn-danger { background: var(--ssd-danger); color: #fff; }
+.ssd-btn-danger:hover { background: var(--ssd-danger-hover); color: #fff; }
+.ssd-btn-danger:focus-visible { box-shadow: 0 0 0 4px rgba(217, 45, 32, 0.2); }
+.ssd-btn-success { background: var(--ssd-success); color: #fff; }
+.ssd-btn-success:hover { background: var(--ssd-success-hover); color: #fff; }
+.ssd-btn-light { background: var(--ssd-surface); color: var(--ssd-text); border-color: var(--ssd-border); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); }
+.ssd-btn-light:hover { background: var(--ssd-soft); color: var(--ssd-text); }
+
+/* toast — the one way to confirm a success (and to sum up field problems): a quiet dark pill,
+   bottom centre, gone by itself. Same look in the office app and the technician app. */
+.ssd-toast-wrap { position: fixed; z-index: 2100; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
+.ssd-toast {
+    display: flex; align-items: center; gap: 9px; background: #16161A; color: #FFFFFF;
+    border-radius: 999px; padding: 10px 18px 10px 13px; font-size: 14px; font-weight: 500; line-height: 1.35;
+    box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    opacity: 0; transform: translateY(8px) scale(.98); transition: opacity .2s ease, transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+.ssd-toast.ssd-in { opacity: 1; transform: none; }
+.ssd-toast .ssd-icon { width: 18px; height: 18px; min-width: 18px; background: none !important; box-shadow: none !important; }
+.ssd-toast .ssd-icon svg { width: 17px; height: 17px; }
+.ssd-toast .ssd-icon-success { color: #5BD18B; }
+.ssd-toast .ssd-icon-error { color: #FF8A80; }
+.ssd-toast .ssd-icon-warning { color: #FFC266; }
+.ssd-toast .ssd-icon-info { color: #9DB7FF; }
+html[data-bs-theme="dark"] .ssd-toast { background: #F5F5F7; color: #16161A; box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.6); }
+html[data-bs-theme="dark"] .ssd-toast .ssd-icon-success { color: #1F8A50; }
+html[data-bs-theme="dark"] .ssd-toast .ssd-icon-error { color: #C23B3B; }
+html[data-bs-theme="dark"] .ssd-toast .ssd-icon-warning { color: #B26A00; }
+@media (prefers-reduced-motion: reduce) { .ssd-toast { transition: opacity .15s ease; transform: none; } }
+
+body.ssd-open { overflow: hidden; }
+
+/* phones: a bottom sheet with full-width buttons */
+@media (max-width: 575.98px) {
+    .ssd-backdrop { align-items: flex-end; padding: 0; }
+    .ssd { max-width: none; border-radius: 18px 18px 0 0; padding: 22px 20px calc(18px + env(safe-area-inset-bottom)); transform: translateY(24px); }
+    .ssd-actions { flex-direction: column-reverse; }
+    .ssd-actions .ssd-btn { width: 100%; min-height: 46px; font-size: 15px; }
+}
+
+/* ---------- SweetAlert pop-ups in the same design ---------- */
+.swal2-container.swal2-backdrop-show { background: var(--ssd-backdrop) !important; }
+.swal2-popup.ssd-swal {
+    max-width: calc(100vw - 32px);
+    background: var(--ssd-surface) !important; color: var(--ssd-text) !important;
+    border-radius: 14px; box-shadow: var(--ssd-shadow); padding: 22px 24px 20px;
+    font-family: inherit; text-align: left;
+    grid-template-columns: minmax(0, 1fr); column-gap: 14px;
+}
+.swal2-popup.ssd-swal > * { grid-column: 1 / -1; }
+.swal2-popup.ssd-swal.ssd-has-icon { grid-template-columns: 40px minmax(0, 1fr); }
+.swal2-popup.ssd-swal.ssd-has-icon > .swal2-icon { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+.swal2-popup.ssd-swal.ssd-has-icon > .swal2-title,
+.swal2-popup.ssd-swal.ssd-has-icon > .swal2-html-container { grid-column: 2; }
+.swal2-popup.ssd-swal .swal2-icon {
+    width: 40px; height: 40px; margin: 0; border: 0 !important; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center; animation: none !important;
+}
+.swal2-popup.ssd-swal .swal2-icon .swal2-icon-content { font-size: 0; display: inline-flex; }
+.swal2-popup.ssd-swal .swal2-icon svg { width: 20px; height: 20px; }
+.swal2-popup.ssd-swal .swal2-icon.swal2-error    { color: var(--ssd-danger);  background: rgba(217, 45, 32, 0.10); box-shadow: 0 0 0 6px rgba(217, 45, 32, 0.05); }
+.swal2-popup.ssd-swal .swal2-icon.swal2-warning  { color: #DC6803;            background: rgba(247, 144, 9, 0.12); box-shadow: 0 0 0 6px rgba(247, 144, 9, 0.06); }
+.swal2-popup.ssd-swal .swal2-icon.swal2-success  { color: var(--ssd-success); background: rgba(7, 148, 85, 0.10);  box-shadow: 0 0 0 6px rgba(7, 148, 85, 0.05); }
+.swal2-popup.ssd-swal .swal2-icon.swal2-info,
+.swal2-popup.ssd-swal .swal2-icon.swal2-question { color: var(--ssd-primary); background: rgba(46, 90, 172, 0.10); box-shadow: 0 0 0 6px rgba(46, 90, 172, 0.05); }
+.swal2-popup.ssd-swal .swal2-title {
+    font-size: 16.5px; font-weight: 600; line-height: 1.35; text-align: left; padding: 0; margin: 0;
+    color: var(--ssd-text) !important; align-self: center;
+}
+.swal2-popup.ssd-swal.ssd-has-icon .swal2-title { margin-top: 8px; align-self: start; }
+.swal2-popup.ssd-swal .swal2-html-container {
+    font-size: 14px; line-height: 1.55; color: var(--ssd-muted) !important; text-align: left;
+    margin: 6px 0 0; padding: 0; overflow-wrap: anywhere;
+}
+.swal2-popup.ssd-swal:not(.ssd-has-icon) .swal2-html-container { margin-top: 14px; color: var(--ssd-text) !important; }
+.swal2-popup.ssd-swal .swal2-html-container .form-label,
+.swal2-popup.ssd-swal .swal2-html-container label { color: var(--ssd-text); font-size: 13px; font-weight: 600; }
+.swal2-popup.ssd-swal .swal2-input,
+.swal2-popup.ssd-swal .swal2-textarea,
+.swal2-popup.ssd-swal .swal2-select {
+    width: 100%; margin: 12px 0 0; font-size: 14px; border: 1px solid var(--ssd-border); border-radius: 9px; box-shadow: none;
+    background: var(--ssd-surface); color: var(--ssd-text);
+}
+.swal2-popup.ssd-swal .swal2-input { height: 42px; padding: 0 12px; }
+.swal2-popup.ssd-swal .swal2-input:focus,
+.swal2-popup.ssd-swal .swal2-textarea:focus { border-color: var(--ssd-primary); box-shadow: 0 0 0 4px rgba(46, 90, 172, 0.14); }
+.swal2-popup.ssd-swal .swal2-validation-message {
+    justify-content: flex-start; margin: 14px 0 0; padding: 9px 12px; border-radius: 9px;
+    background: rgba(217, 45, 32, 0.06) !important; color: var(--ssd-danger-hover) !important;
+    border: 1px solid rgba(217, 45, 32, 0.16); font-size: 13.5px; font-weight: 500; text-align: left;
+}
+.swal2-popup.ssd-swal .swal2-validation-message::before {
+    width: 18px; min-width: 18px; height: 18px; margin: 0 8px 0 0; font-size: 12px; line-height: 18px; background-color: var(--ssd-danger);
+}
+.swal2-popup.ssd-swal .swal2-actions { justify-content: flex-end; gap: 10px; margin: 22px 0 0; padding: 0; width: 100%; flex-wrap: nowrap; }
+.swal2-popup.ssd-swal .swal2-actions:not(.swal2-loading) .ssd-btn:hover { background-image: none; }
+.swal2-popup.ssd-swal .swal2-loader { border-color: var(--ssd-primary) transparent var(--ssd-primary) transparent; }
+.swal2-popup.ssd-swal .swal2-close { color: var(--ssd-muted); font-size: 26px; }
+.swal2-popup.ssd-swal .swal2-timer-progress-bar { background: var(--ssd-primary); opacity: .35; }
+
+@media (max-width: 575.98px) {
+    .swal2-container:has(.ssd-swal) { align-items: flex-end !important; padding: 0 !important; }
+    .swal2-popup.ssd-swal { width: 100% !important; border-radius: 18px 18px 0 0; padding: 22px 20px calc(18px + env(safe-area-inset-bottom)); }
+    .swal2-popup.ssd-swal .swal2-actions { flex-direction: column-reverse; }
+    .swal2-popup.ssd-swal .swal2-actions .ssd-btn { width: 100%; min-height: 46px; }
+}

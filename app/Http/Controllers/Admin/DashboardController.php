@@ -81,9 +81,9 @@ class DashboardController extends Controller
         $live = $this->liveActivity($contractIds, $user);
 
         $greeting = match (true) {
-            now()->hour < 12 => 'Good Morning',
-            now()->hour < 17 => 'Good Afternoon',
-            default          => 'Good Evening',
+            now()->hour < 12 => 'Good morning',
+            now()->hour < 17 => 'Good afternoon',
+            default          => 'Good evening',
         };
 
         $monthOptions = collect(range(0, 11))->map(fn ($i) => now()->startOfMonth()->subMonthsNoOverflow($i))

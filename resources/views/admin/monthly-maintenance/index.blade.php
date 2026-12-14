@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Monthly Maintenance'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Scheduling', 'subtitle' => 'Monthly Maintenance'])
+    @include('layouts.partials.page-title', ['title' => 'Scheduling', 'subtitle' => 'Monthly Maintenance', 'export' => true])
 
     <style>
         .mm-card {
@@ -29,22 +29,22 @@
         }
 
         .mm-table thead th {
-            background: #F5F7FA;
-            color: #56606f;
+            background: var(--ui-raised);
+            color: var(--ui-text-2);
             font-weight: 600;
             padding: 10px 12px;
-            border-bottom: 1px solid #e7e9ee;
+            border-bottom: 1px solid var(--ui-border);
             white-space: nowrap;
         }
 
         .mm-table tbody td {
             padding: 10px 12px;
-            border-bottom: 1px solid #f0f1f4;
+            border-bottom: 1px solid var(--ui-border);
             vertical-align: middle;
         }
 
         .mm-table tbody tr:hover {
-            background: #FAFBFD;
+            background: var(--ui-raised);
         }
 
         .mm-pill {
@@ -67,7 +67,7 @@
         <div class="card-body py-3">
             <form method="GET" action="{{ route('admin.monthly-maintenance.index') }}" id="monthForm"
                 class="d-flex align-items-center gap-2 flex-wrap">
-                <iconify-icon icon="solar:calendar-mark-outline" style="font-size: 20px; color:#2E5AAC;"></iconify-icon>
+                <iconify-icon icon="solar:calendar-mark-outline" style="font-size: 20px; color:var(--ui-accent);"></iconify-icon>
                 <select name="month" class="form-select form-select-sm mm-month-select filter-auto" style="width: 150px;">
                     @foreach ($monthOptions as $num => $name)
                         <option value="{{ $num }}" {{ $month == $num ? 'selected' : '' }}>{{ $name }}
@@ -85,11 +85,11 @@
     </div>
 
     {{-- Overall summary --}}
-    <div class="row g-3 mb-3">
-        <div class="col-6 col-md-2">
+    <div class="row g-3 mb-3 ss-stats-6">
+        <div class="col-6 col-md-4">
             <div class="card mm-card">
                 <div class="card-body d-flex align-items-center gap-2">
-                    <div class="mm-stat-icon" style="background: rgba(46,90,172,0.10); color:#2E5AAC;">
+                    <div class="mm-stat-icon" style="background: var(--ui-accent-soft); color:var(--ui-accent);">
                         <iconify-icon icon="solar:clipboard-list-outline"></iconify-icon>
                     </div>
                     <div>
@@ -107,7 +107,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
             <div class="card mm-card">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="mm-stat-icon" style="background: rgba(46,158,91,0.10); color:#2E9E5B;">
@@ -120,7 +120,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
             <div class="card mm-card">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="mm-stat-icon" style="background: rgba(23,162,184,0.10); color:#17A2B8;">
@@ -133,7 +133,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
             <div class="card mm-card">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="mm-stat-icon" style="background: rgba(240,162,2,0.10); color:#F0A202;">
@@ -146,7 +146,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
             <div class="card mm-card">
                 <div class="card-body d-flex align-items-center gap-2">
                     <div class="mm-stat-icon" style="background: rgba(214,69,69,0.10); color:#D64545;">
@@ -159,10 +159,10 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
             <div class="card mm-card">
                 <div class="card-body d-flex align-items-center gap-2">
-                    <div class="mm-stat-icon" style="background: rgba(46,90,172,0.10); color:#2E5AAC;">
+                    <div class="mm-stat-icon" style="background: var(--ui-accent-soft); color:var(--ui-accent);">
                         <iconify-icon icon="solar:pie-chart-outline"></iconify-icon>
                     </div>
                     <div>
@@ -217,7 +217,7 @@
                         <th><x-th-filter label="Technician" name="technician_id" type="select" :options="$technicianOptions" /></th>
                         <th><x-th-filter label="Scheduled Date" type="daterange" from="date_from" to="date_to" sort="date" /></th>
                         <th><x-th-filter label="Status" name="status" type="select" :options="$statusOptions" /></th>
-                        <th class="text-center">Action</th>
+                        <th>Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -259,9 +259,9 @@
                                     <div class="visit-warn" title="The date is kept — reschedule if needed"><x-ui-icon name="alert" size="12" stroke="2.4" /> {{ $warning }}</div>
                                 @endforeach
                             </td>
-                            <td><span class="mm-pill" style="background:{{ $color }};">{{ $label }}</span>
+                            <td><span class="mm-pill ui-tint" style="--c: {{ $color }};">{{ $label }}</span>
                             </td>
-                            <td class="text-center">
+                            <td class="text-nowrap">
                                 <a href="{{ route('admin.scheduling.show', $job->contract_id) }}?unit_id={{ $job->elevator_unit_id }}"
                                     class="btn btn-sm btn-outline-primary">
                                     View

@@ -1,16 +1,13 @@
 @extends('layouts.vertical', ['subtitle' => 'Material Requests'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Material Requests'])
+    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Material Requests', 'export' => true])
     @include('admin.stores._styles')
 
     @php
         $tabs = ['pending' => 'Awaiting approval', 'approved' => 'To issue', 'issued' => 'Issued', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled', 'all' => 'All'];
     @endphp
 
-    @if (session('success'))
-        <div class="alert alert-success py-2">{{ session('success') }}</div>
-    @endif
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div class="st-tabs">
@@ -84,7 +81,7 @@
                                 @endif
                             </td>
                             <td>{{ optional($r->requester)->name ?? '—' }}<div class="st-sub">{{ optional($r->requester)->type }}</div></td>
-                            <td><span class="st-pill" style="background:{{ $r->statusColor() }};">{{ $r->statusLabel() }}</span></td>
+                            <td><span class="st-pill ui-tint" style="--c: {{ $r->statusColor() }};">{{ $r->statusLabel() }}</span></td>
                             <td class="text-center text-nowrap">
                                 <a href="{{ route('admin.stores.requests.show', $r) }}" class="btn btn-sm {{ ($r->status === 'pending' && $canApprove) || ($r->status === 'approved' && $canIssue) ? 'btn-primary' : 'btn-outline-primary' }}">
                                     {{ $r->status === 'pending' && $canApprove ? 'Review' : ($r->status === 'approved' && $canIssue ? 'Issue' : 'View') }}

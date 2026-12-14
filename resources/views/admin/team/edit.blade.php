@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Edit Team Member'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Team', 'subtitle' => 'Edit'])
+    @include('layouts.partials.page-title', ['title' => 'Team', 'subtitle' => 'Edit Team Member'])
 
     <div class="card">
         <div class="card-header">

@@ -87,8 +87,8 @@
         ]];
     }
 
-    // Menu order: Dashboard, Assets, Inventory, then Operations, Workforce, Administration
-    $sectionOrder = ['' => 0, 'Assets' => 1, 'Inventory' => 2, 'Operations' => 3, 'Workforce' => 4, 'Administration' => 5];
+    // Menu order: Dashboard, Assets (Master List), Operations, Workforce, Inventory, Administration
+    $sectionOrder = ['' => 0, 'Assets' => 1, 'Operations' => 2, 'Workforce' => 3, 'Inventory' => 4, 'Administration' => 5];
     usort($sections, fn ($a, $b) => ($sectionOrder[$a['title'] ?? ''] ?? 9) <=> ($sectionOrder[$b['title'] ?? ''] ?? 9));
 
     $isActive = fn(array $patterns) => request()->routeIs(...$patterns);
@@ -99,6 +99,7 @@
     <div class="logo-box ss-logo">
         <a href="{{ route('dashboard') }}" class="ss-logo-link">
             <img src="{{ asset('images/switch-logo-light.png') }}" class="logo-lg ss-logo-full" alt="Switch Smarter">
+            <img src="{{ asset('images/switch-logo-dark.png') }}" class="logo-lg ss-logo-full ss-logo-onlight" alt="Switch Smarter">
             <img src="{{ asset('images/switch-mark.png') }}" class="logo-sm ss-logo-mark" alt="Switch">
         </a>
     </div>
@@ -132,7 +133,7 @@
                                         <li class="sub-nav-item">
                                             <a class="sub-nav-link {{ $isActive($cPatterns) ? 'active' : '' }}" href="{{ route($cRoute) }}">
                                                 <span>{{ $cLabel }}</span>
-                                                @if ($cBadge > 0)<span class="badge {{ $cBadgeClass }} rounded-pill">{{ $cBadge }}</span>@endif
+                                                @if ($cBadge > 0)<span class="badge {{ $cBadgeClass }} rounded-pill ss-nav-badge">{{ $cBadge }}</span>@endif
                                             </a>
                                         </li>
                                     @endforeach
@@ -164,6 +165,28 @@
             </div>
         </div>
     </div>
+
+    {{-- keep the menu where it was between pages, and always show the open page's link --}}
+    <script>
+        (function () {
+            var KEY = 'ss-sidebar-scroll';
+            function scroller() { return document.querySelector('.ss-sidebar .simplebar-content-wrapper') || document.querySelector('.ss-sidebar .scrollbar'); }
+            function restore() {
+                var el = scroller();
+                if (!el) return;
+                try { var saved = parseInt(sessionStorage.getItem(KEY) || '0', 10); if (saved) el.scrollTop = saved; } catch (e) {}
+                var active = document.querySelector('.ss-sidebar .sub-nav-link.active, .ss-sidebar .nav-link.active:not(.menu-arrow)');
+                if (active) {
+                    var box = el.getBoundingClientRect(), r = active.getBoundingClientRect();
+                    if (r.top < box.top + 8 || r.bottom > box.bottom - 8) el.scrollTop += r.top - box.top - box.height / 3;
+                }
+            }
+            function save() { var el = scroller(); try { if (el) sessionStorage.setItem(KEY, String(el.scrollTop)); } catch (e) {} }
+            window.addEventListener('load', function () { setTimeout(restore, 0); });
+            window.addEventListener('pagehide', save);
+            document.addEventListener('click', function (e) { if (e.target.closest('.ss-sidebar a[href]:not([data-bs-toggle])')) save(); });
+        })();
+    </script>
 
     {{-- decorative waves (as in the reference design) --}}
     <svg class="ss-waves" viewBox="0 0 250 120" preserveAspectRatio="none" aria-hidden="true">

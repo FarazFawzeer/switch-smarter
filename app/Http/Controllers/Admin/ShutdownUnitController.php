@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class ShutdownUnitController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     public function index(Request $request)
     {
         $visibleContractIds = Contract::visibleTo(Auth::user())->pluck('id');
@@ -61,6 +63,22 @@ class ShutdownUnitController extends Controller
         }
 
         $units = $query->orderBy('shutdown_since')->get();
+
+        if ($this->wantsExport($request)) {
+            return $this->exportListing($units, 'Shutdown Units', [
+                'Unit ID'        => 'identification_no',
+                'Unit No'        => 'unit_number',
+                'Project'        => 'contract.project_name',
+                'Location'       => 'contract.location',
+                'Route'          => 'contract.route.route_no',
+                'Engineer'       => 'contract.engineer.name',
+                'Shut Down Since' => fn ($u) => $u->shutdown_since?->format('d M Y h:i A'),
+                'Days Down'      => fn ($u) => $u->shutdown_since ? (int) $u->shutdown_since->diffInDays(now()) : '',
+                'Reason'         => fn ($u) => $u->shutdown_reason ?: optional($u->shutdownJob)->breakdown_cause,
+                'Job No'         => 'shutdownJob.job_code',
+                'Technician'     => 'shutdownJob.technician.name',
+            ]);
+        }
 
         $routeOptions = RouteModel::whereIn('id', Contract::whereIn('id', $visibleContractIds)->whereNotNull('route_id')->pluck('route_id'))
             ->orderBy('route_no')->pluck('route_no', 'id')->all();

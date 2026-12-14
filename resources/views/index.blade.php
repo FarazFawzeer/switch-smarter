@@ -2,30 +2,49 @@
 
 @section('content')
     @php
+        // Style of the highlighted "Total Units" card: 'orange' (brand orange) or 'graphite' (matches the sidebar).
+        $heroStyle = 'graphite';
+    @endphp
+    @php
         $pct = function (int $now, int $prev): ?int {
             if ($prev === 0) return $now > 0 ? 100 : null;
             return (int) round((($now - $prev) / $prev) * 100);
         };
         $breakdownTrend = $pct($kpi['breakdowns'], $kpi['breakdowns_prev']);
-        $repairTrend = $pct($kpi['repairs_done'], $kpi['repairs_done_prev']);
 
-        // ---- donut (pure SVG: circumference of r=15.9155 is 100) ----
-        $typeColors = ['#3B6FD8', '#139A7B', '#6B57D2', '#D9822B', '#8792A2'];
+        // Chart colours are CSS variables (defined below) so they flip with light / dark mode.
+        // Neutral first, one warm accent — the dashboard should read calm, not colourful.
+        $palette = ['var(--db-c6)', 'var(--db-c2)', 'var(--db-c3)', 'var(--db-c4)', 'var(--db-c5)', 'var(--db-c1)', 'var(--db-c7)', 'var(--db-c8)'];
+
+        // ---- units by type: half-circle gauge (path uses pathLength=100, so shares are percentages) ----
+        $typeColors = $palette;
         $donutTotal = max(1, (int) $unitTypes->sum());
-        $runningShare = 0; // the svg is rotated -90deg, so 0 starts at 12 o'clock
-        $donutSegments = [];
+        $working = max(0, $kpi['units'] - $kpi['shutdown']);
+        // never show 100% while a unit is down: keep one decimal (401 of 402 = 99.8%)
+        $workingPct = $kpi['units'] ? ($kpi['shutdown'] ? floor($working / $kpi['units'] * 1000) / 10 : 100) : 0;
+        $gauge = [];
+        $run = 0;
         foreach ($unitTypes->values() as $i => $value) {
             $share = $value / $donutTotal * 100;
-            $donutSegments[] = ['share' => $share, 'offset' => -$runningShare, 'color' => $typeColors[$i % count($typeColors)]];
-            $runningShare += $share;
+            $gauge[] = ['len' => max(0, $share - 0.9), 'offset' => -$run, 'color' => $typeColors[$i % count($typeColors)]];
+            $run += $share;
         }
 
-        // ---- units by engineer ----
-        $maxEngineer = max(1, (int) $unitsByEngineer->max('total'));
-        $engineerColors = ['#3B6FD8', '#139A7B', '#D9822B', '#6B57D2', '#1489A8', '#D9484A'];
+        // ---- units by engineer: workload table ----
+        $engTotal = max(1, (int) $unitsByEngineer->sum('total'));
+        $engMax = max(1, (int) $unitsByEngineer->max('total'));
+        $assignedUnits = (int) $unitsByEngineer->whereNotNull('id')->sum('total');
+        $engineerCount = $unitsByEngineer->whereNotNull('id')->count();
+        $engAvg = $engineerCount ? $assignedUnits / $engineerCount : 0;
+        $loadOf = function ($engineer) use ($engAvg) {
+            if (! $engineer->id) return ['Unassigned', 'flat'];
+            if ($engAvg && $engineer->total >= $engAvg * 1.25) return ['High', 'warn'];
+            if ($engAvg && $engineer->total <= $engAvg * 0.75) return ['Light', 'flat'];
+            return ['Balanced', 'good'];
+        };
 
         // ---- breakdown chart (pure HTML bars, stacked by cause) ----
-        $causeColors = ['#7FA8E6', '#86D1B5', '#F3C77E', '#B9A3EE', '#EE9A9A', '#9CCFEA', '#CDBE95', '#EBA6CE', '#9CCB93', '#CF9BEB', '#B5BCC7', '#D5D9DF'];
+        $causeColors = $palette;
         $series = collect($breakdownSummary['series'])->values();
         $dayTotals = collect($breakdownSummary['dates'])->keys()->map(fn ($i) => $series->sum(fn ($s) => $s['data'][$i]));
         $chartMax = max(4, (int) ceil($dayTotals->max() / 2) * 2);
@@ -34,481 +53,448 @@
         $prevMonth = $monthStart->copy()->subMonthNoOverflow()->format('Y-m');
         $nextMonth = $monthStart->copy()->addMonthNoOverflow();
         $canGoNext = $nextMonth->lte(now()->startOfMonth());
+
+        // trend line under each number: [text before, bold part, text after, good|bad|muted]
+        $kpiCards = [
+            [
+                'label' => 'Total Units', 'value' => number_format($kpi['units']), 'icon' => 'layers', 'color' => '#139A7B', 'hero' => true,
+                'url' => route('admin.contracts.index'),
+                'trend' => ['', '+' . $kpi['units_new'], 'this month', $kpi['units_new'] ? 'good' : 'muted'],
+            ],
+            [
+                'label' => 'Breakdowns', 'value' => $kpi['breakdowns'], 'icon' => 'activity', 'color' => '#6B57D2',
+                'url' => route('admin.job-types.breakdown', ['month' => $monthStart->month, 'year' => $monthStart->year]),
+                // more breakdowns = bad
+                'trend' => is_null($breakdownTrend)
+                    ? ['', '', 'recorded this month', 'muted']
+                    : ['', ($breakdownTrend > 0 ? '+' : ($breakdownTrend < 0 ? '-' : '')) . abs($breakdownTrend) . '%', 'vs last month', $breakdownTrend > 0 ? 'bad' : 'good'],
+            ],
+            [
+                'label' => 'Shutdown Units', 'value' => $kpi['shutdown'], 'icon' => 'power', 'color' => '#D9484A',
+                'url' => route('admin.shutdown-units.index'),
+                'trend' => $kpi['shutdown'] > 0 ? ['', 'Action needed', 'view list', 'bad'] : ['', '', 'all units running', 'muted'],
+            ],
+        ];
     @endphp
 
     <style>
-        .db { --kpi-gap: 14px; }
-        .db-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; margin: 8px 0 18px; }
-        .db-greet { font-size: 26px; font-weight: 700; color: var(--ss-text); margin: 0; letter-spacing: -.01em; }
-        .db-greet-sub { color: var(--ss-muted); font-size: 14px; margin: 4px 0 0; }
-        .db-clock { display: flex; align-items: center; gap: 14px; background: var(--ss-surface); border: 1px solid var(--ss-border); border-radius: 14px; padding: 10px 16px; box-shadow: var(--ss-shadow); }
-        .db-clock-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ss-primary) 12%, transparent); color: var(--ss-primary); }
-        .db-clock-date { font-weight: 600; color: var(--ss-text); font-size: 13.5px; }
-        .db-clock-time { color: var(--ss-muted); font-size: 13px; }
-        .db-live-badge { color: var(--ss-green); font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
-        .db-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--ss-green); display: inline-block; animation: dbPulse 1.6s infinite; }
-        @keyframes dbPulse { 0% { box-shadow: 0 0 0 0 rgba(30,158,116,.55); } 70% { box-shadow: 0 0 0 8px rgba(30,158,116,0); } 100% { box-shadow: 0 0 0 0 rgba(30,158,116,0); } }
-
-        .db-month { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-        .db-month-label { font-size: 17px; font-weight: 700; color: var(--ss-text); }
-        .db-month select { width: 170px; background-color: var(--ss-surface); border-color: var(--ss-border); color: var(--ss-text); }
-
-        /* KPI cards */
-        .db-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--kpi-gap); margin-bottom: 18px; }
-        @media (max-width: 1599.98px) { .db-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-        @media (max-width: 767.98px) { .db-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 479.98px) { .db-kpis { grid-template-columns: 1fr; } }
-        .db-kpi {
-            --tint: color-mix(in srgb, var(--kpi) 7%, var(--ss-surface));
-            display: flex; gap: 14px; align-items: center; padding: 18px; border-radius: 16px; text-decoration: none;
-            background: var(--tint); border: 1px solid color-mix(in srgb, var(--kpi) 16%, var(--ss-border));
-            box-shadow: var(--ss-shadow); transition: transform .15s ease, box-shadow .15s ease; min-height: 108px;
-        }
-        a.db-kpi:hover { transform: translateY(-2px); box-shadow: var(--ss-shadow-lg); }
-        .db-kpi-icon { width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--kpi) 16%, transparent); color: var(--kpi); }
-        .db-kpi-body { min-width: 0; }
-        .db-kpi-label { font-size: 13px; color: var(--ss-text-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .db-kpi-num { font-size: 30px; font-weight: 800; color: var(--ss-text); line-height: 1.1; margin: 2px 0; }
-        .db-kpi-trend { font-size: 12px; font-weight: 600; color: var(--ss-green); display: flex; align-items: center; gap: 3px; white-space: nowrap; }
-        .db-kpi-trend.bad { color: var(--ss-red); }
-        .db-kpi-trend.muted { color: var(--ss-muted); }
-        .db-kpi.priority { border: 2px solid var(--ss-red); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ss-red) 12%, transparent); }
-        .db-kpi.priority .db-kpi-num { color: var(--ss-red); }
-        .db-kpi { position: relative; }
-        /* sits on the card's top edge so it never covers the title */
-        .db-flag { position: absolute; top: -9px; right: 14px; box-shadow: 0 2px 6px rgba(214,69,69,.35); font-size: 9px; font-weight: 800; letter-spacing: .06em; color: #fff; background: var(--ss-red); border-radius: 4px; padding: 2px 6px; }
-
-        /* cards */
-        .db-card { background: var(--ss-surface); border: 1px solid var(--ss-border); border-radius: 16px; box-shadow: var(--ss-shadow); padding: 20px; height: 100%; }
-        .db-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
-        .db-card-title { font-size: 16px; font-weight: 700; color: var(--ss-text); margin: 0; display: flex; align-items: center; gap: 8px; }
-        .db-card-link { color: var(--ss-muted); display: inline-flex; }
-        .db-card-link:hover { color: var(--ss-primary); }
-        .db-sub { font-size: 12px; color: var(--ss-muted); }
-
-        /* donut */
-        .db-donut-wrap { display: grid; grid-template-columns: 170px 1fr; gap: 18px; align-items: center; }
-        @media (max-width: 575.98px) { .db-donut-wrap { grid-template-columns: 1fr; justify-items: center; } }
-        .db-donut { position: relative; width: 170px; height: 170px; }
-        .db-donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-        .db-donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        .db-donut-center strong { font-size: 30px; font-weight: 800; color: var(--ss-text); line-height: 1; }
-        .db-donut-center span { font-size: 12px; color: var(--ss-muted); margin-top: 4px; }
-        .db-legend-row { display: grid; grid-template-columns: 12px 1fr auto 46px; gap: 10px; align-items: center; padding: 9px 0; font-size: 13.5px; color: var(--ss-text-2); border-bottom: 1px dashed var(--ss-border); }
-        .db-legend-row:last-child { border-bottom: 0; }
-        .db-legend-row strong { color: var(--ss-text); }
-        .db-legend-dot { width: 12px; height: 12px; border-radius: 50%; }
-
-        /* engineers */
-        .db-eng { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
-        .db-eng img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--ss-border); }
-        .db-eng-name { font-weight: 600; color: var(--ss-text); font-size: 14px; }
-        .db-eng-count { font-size: 12px; color: var(--ss-muted); white-space: nowrap; }
-        .db-eng-count strong { color: var(--ss-text); }
-        .db-eng-bar { height: 8px; background: var(--ss-surface-3); border-radius: 6px; overflow: hidden; margin-top: 7px; }
-        .db-eng-bar span { display: block; height: 100%; border-radius: 6px; }
-
-        /* calendar */
-        .db-cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-        .db-cal-month { font-weight: 700; color: var(--ss-text); font-size: 15px; }
-        .db-cal-arrows { display: flex; gap: 6px; }
-        .db-cal-arrows a, .db-cal-arrows span { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--ss-text-2); border: 1px solid var(--ss-border); }
-        .db-cal-arrows a:hover { background: var(--ss-surface-2); color: var(--ss-primary); }
-        .db-cal-arrows span { opacity: .35; }
-        .db-cal { width: 100%; table-layout: fixed; text-align: center; font-size: 13px; }
-        .db-cal th { color: var(--ss-muted); font-weight: 600; padding: 4px 0 8px; font-size: 11.5px; }
-        .db-cal td { padding: 3px 0; }
-        .db-cal-day { width: 32px; height: 32px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; color: var(--ss-text); }
-        .db-cal-day.out { color: var(--ss-muted); opacity: .45; }
-        .db-cal-day.today { background: var(--ss-green); color: #fff; font-weight: 700; }
-        .db-cal-day.has-bd { cursor: pointer; font-weight: 700; }
-        .db-cal-day.has-bd::after { content: ''; position: absolute; bottom: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--ss-red); }
-        .db-cal-day.today.has-bd::after { background: #fff; }
-        .db-cal-day.has-bd:hover { background: color-mix(in srgb, var(--ss-red) 14%, transparent); }
-
-        /* live */
-        /* 2 people stats on top, 4 job-type counts below — never cramped */
-        .db-live-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-        .db-live-stats .db-live-stat { grid-column: span 2; }
-        @media (max-width: 575.98px) { .db-live-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        .db-live-stat, .db-live-type { border-radius: 12px; background: var(--ss-surface-2); border: 1px solid var(--ss-border); padding: 12px 14px; }
-        .db-live-stat { display: flex; align-items: center; gap: 12px; }
-        .db-live-type { text-align: center; }
-        .db-live-icon { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        .db-live-label { font-size: 12px; color: var(--ss-text-2); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
-        .db-live-stat .db-live-label { justify-content: flex-start; }
-        .db-live-num { font-size: 22px; font-weight: 800; color: var(--ss-text); line-height: 1.2; }
-        .db-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: middle; }
-        .db-live-table { width: 100%; font-size: 13px; border-collapse: separate; border-spacing: 0; }
-        .db-live-table thead th { color: var(--ss-muted); font-weight: 600; font-size: 12px; padding: 10px 8px; background: var(--ss-surface-2); border-bottom: 1px solid var(--ss-border); white-space: nowrap; }
-        .db-live-table tbody td { padding: 10px 8px !important; }
-        .db-live-table thead th:first-child { border-radius: 10px 0 0 10px; }
-        .db-live-table thead th:last-child { border-radius: 0 10px 10px 0; }
-        .db-live-table tbody td { padding: 11px 10px; border-bottom: 1px solid var(--ss-border); vertical-align: middle; color: var(--ss-text-2); }
-        .db-live-table tbody tr:last-child td { border-bottom: 0; }
-        /* Rev 8: finished jobs sit on a darker band so the running ones stand out */
-        .db-live-table tbody tr.db-row-done td { background: color-mix(in srgb, var(--ss-text) 9%, var(--ss-surface)); }
-        .db-live-table tbody tr.db-row-done td:first-child { border-radius: 10px 0 0 10px; }
-        .db-live-table tbody tr.db-row-done td:last-child { border-radius: 0 10px 10px 0; }
-        .db-live-table tbody tr.db-row-leave td { opacity: .75; }
-        .db-leave-note { font-size: 11px; font-weight: 700; color: #7A6FD0; background: rgba(122,111,208,0.14); border-radius: 6px; padding: 2px 7px; vertical-align: middle; margin-left: 4px; }
-        .db-st-leave { background: rgba(122,111,208,0.14); color: #7A6FD0; }
-        .db-idle-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 22px 0 10px; padding-top: 16px; border-top: 1px solid var(--ss-border); }
-        .db-idle-title { font-weight: 700; color: var(--ss-text); display: flex; align-items: center; gap: 6px; }
-        .db-idle-total { font-size: 20px; font-weight: 800; color: var(--ss-text); line-height: 1.1; }
-        .db-gap { display: inline-block; font-size: 11px; font-weight: 600; background: var(--ss-surface-2); border: 1px solid var(--ss-border); border-radius: 6px; padding: 2px 7px; margin: 1px 4px 1px 0; white-space: nowrap; }
-        .db-unit-ic { width: 32px; height: 32px; border-radius: 8px; background: var(--ss-surface-2); color: var(--ss-muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        .db-unit-name { font-weight: 600; color: var(--ss-text); }
-        .db-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
-        .db-type-pill { display: inline-block; padding: 3px 11px; border-radius: 20px; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; }
-        .db-status { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-        .db-st-progress { background: color-mix(in srgb, var(--ss-green) 15%, transparent); color: var(--ss-green); }
-        .db-st-hold { background: color-mix(in srgb, var(--ss-muted) 18%, transparent); color: var(--ss-text-2); }
-        .db-st-pending { background: color-mix(in srgb, var(--ss-amber) 16%, transparent); color: var(--ss-amber); }
-        .db-st-done { background: color-mix(in srgb, var(--ss-blue) 15%, transparent); color: var(--ss-blue); }
-        .db-row-link { color: var(--ss-muted); display: inline-flex; }
-        .db-row-link:hover { color: var(--ss-primary); }
-
-        /* breakdown chart */
-        .db-total-chip { background: color-mix(in srgb, var(--ss-purple) 15%, transparent); color: var(--ss-purple); font-weight: 700; border-radius: 8px; padding: 4px 12px; font-size: 13px; }
-        .db-bd-tools { display: flex; gap: 8px; margin-bottom: 8px; }
-        .db-bd-tools select { max-width: 200px; background-color: var(--ss-surface); border-color: var(--ss-border); color: var(--ss-text); }
-        .db-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 12px; font-size: 11.5px; color: var(--ss-text-2); }
-        .db-legend span { display: inline-flex; align-items: center; gap: 5px; }
-        .db-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-        .db-chart { position: relative; height: 240px; display: grid; grid-template-columns: 26px 1fr; gap: 6px; }
-        .db-chart-y { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 10.5px; color: var(--ss-muted); padding-bottom: 20px; }
-        .db-chart-plot { position: relative; display: flex; align-items: flex-end; gap: 3px; padding-bottom: 20px;
-            background-image: linear-gradient(to top, var(--ss-border) 1px, transparent 1px); background-size: 100% 25%; background-position: 0 -20px; }
-        .db-bar { flex: 1; height: 100%; display: flex; flex-direction: column-reverse; position: relative; cursor: default; border-radius: 3px 3px 0 0; }
-        .db-bar.has { cursor: pointer; }
-        .db-bar.has:hover { outline: 2px solid color-mix(in srgb, var(--ss-primary) 45%, transparent); outline-offset: 1px; }
-        .db-bar i { display: block; width: 100%; }
-        .db-bar i:last-child { border-radius: 3px 3px 0 0; }
-        .db-bar-x { position: absolute; bottom: -19px; left: 50%; transform: translateX(-50%); font-size: 9.5px; color: var(--ss-muted); white-space: nowrap; }
-        .db-bar.today .db-bar-x { color: var(--ss-green); font-weight: 700; }
-
-        .bd-modal-table { width: 100%; font-size: 13px; }
-        .bd-modal-table th { color: var(--ss-muted); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--ss-border); }
-        .bd-modal-table td { padding: 9px 8px; border-bottom: 1px solid var(--ss-border); vertical-align: top; color: var(--ss-text-2); }
-
-        /* =====================================================================
-           Polish pass: quiet white surfaces, hairline borders, one soft shadow,
-           clear type hierarchy, and a gentle hover highlight on every section
-           (same idea as the sidebar: a light tint, never a jump).
-           ===================================================================== */
+        /* ================= Dashboard v4 — calm, neutral, one highlight ================= */
         .db {
-            --db-line: color-mix(in srgb, var(--ss-border) 85%, transparent);
-            --db-shadow: 0 1px 2px rgba(15, 42, 67, 0.04), 0 2px 8px rgba(15, 42, 67, 0.04);
-            --db-shadow-hover: 0 2px 4px rgba(15, 42, 67, 0.05), 0 8px 24px rgba(15, 42, 67, 0.08);
-            --db-hover-bg: color-mix(in srgb, var(--ss-primary) 4.5%, var(--ss-surface));
-            --db-hover-line: color-mix(in srgb, var(--ss-primary) 32%, var(--ss-border));
-            --db-ease: cubic-bezier(.2, .7, .2, 1);
+            --db-c1: #1D1E26;  --db-c2: #E8601C;  --db-c3: #9EA2B3;  --db-c4: #F2B38C;
+            --db-c5: #D3D6DF;  --db-c6: #4A4E5C;  --db-c7: #C9A227;  --db-c8: #8FB8A8;
+            --db-panel: #F6F6F3;
+            --db-track: #ECECE8;
+            --db-radius: 16px;
             font-variant-numeric: tabular-nums;
         }
-        .db-greet { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
-        .db-greet-sub { font-size: 13.5px; }
-        .db-clock { border-color: var(--db-line); box-shadow: var(--db-shadow); border-radius: 14px; }
-        .db-month-label { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
-        .db-month select { width: 160px; border-radius: 9px; border-color: var(--db-line); box-shadow: none; font-weight: 500; }
-
-        /* KPI tiles: white, colour lives only in the icon */
-        .db-kpis { gap: 12px; }
-        .db-kpi {
-            background: var(--ss-surface); border: 1px solid var(--db-line); border-radius: 16px; box-shadow: var(--db-shadow);
-            padding: 16px 18px; min-height: 100px; gap: 14px;
-            transition: background-color .2s var(--db-ease), border-color .2s var(--db-ease), box-shadow .2s var(--db-ease), transform .2s var(--db-ease);
+        html[data-bs-theme="dark"] .db {
+            --db-c1: #E8E8EA;  --db-c3: #6E6E76;  --db-c4: #9A5A36;  --db-c5: #3A3A40;  --db-c6: #6F6F77;
+            --db-panel: #222224;
+            --db-track: #2A2A2D;
         }
-        a.db-kpi:hover { transform: translateY(-1px); background: var(--db-hover-bg); border-color: var(--db-hover-line); box-shadow: var(--db-shadow-hover); }
-        a.db-kpi:focus-visible { outline: 2px solid var(--db-hover-line); outline-offset: 2px; }
-        .db-kpi-icon { width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--kpi) 11%, transparent); }
-        .db-kpi-icon svg { width: 21px; height: 21px; }
-        .db-kpi-label { font-size: 12.5px; font-weight: 500; color: var(--ss-muted); }
-        .db-kpi-num { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin: 1px 0 2px; }
-        .db-kpi-trend { font-size: 11.5px; font-weight: 500; }
-        .db-kpi.priority { border: 1px solid color-mix(in srgb, var(--ss-red) 45%, var(--ss-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ss-red) 9%, transparent), var(--db-shadow); }
-        a.db-kpi.priority:hover { border-color: var(--ss-red); background: color-mix(in srgb, var(--ss-red) 3%, var(--ss-surface)); }
-        .db-flag { border-radius: 6px; font-size: 9px; letter-spacing: .08em; padding: 2px 7px; box-shadow: 0 2px 6px rgba(214, 69, 69, .25); }
 
-        /* section cards */
-        .db-card {
-            border: 1px solid var(--db-line); border-radius: 18px; box-shadow: var(--db-shadow); padding: 20px 22px;
-            transition: background-color .2s var(--db-ease), border-color .2s var(--db-ease), box-shadow .2s var(--db-ease);
+        /* ---------- header ---------- */
+        .db-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin: 4px 0 22px; }
+        .db-greet { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--ui-text); margin: 0 0 4px; line-height: 1.2; }
+        .db-greet-sub { color: var(--ui-muted); font-size: 13.5px; margin: 0; }
+        .db-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .db-month .form-select { height: 38px; min-width: 170px; border-radius: 10px; font-size: 13px; font-weight: 500; background-color: var(--ui-surface); }
+        .db-clock { display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px 0 12px; border-radius: 10px;
+            background: var(--ui-surface); border: 1px solid var(--ui-border); font-size: 13px; color: var(--ui-text-2); white-space: nowrap; }
+        .db-clock .ui-icon { color: var(--ui-muted); }
+        .db-clock b { color: var(--ui-text); font-weight: 600; }
+        .db-clock-sep { width: 1px; height: 14px; background: var(--ui-border-strong); }
+        .db-eyebrow { display: none; }
+        /* phones: date as a small label above the greeting; month + live time in one even row */
+        @media (max-width: 575.98px) {
+            .db-head { display: block; margin: 8px 0 18px; }
+            .db-eyebrow { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ui-muted); margin-bottom: 6px; }
+            .db-greet { font-size: 24px; margin-bottom: 6px; }
+            .db-greet-sub { font-size: 13.5px; line-height: 1.5; max-width: 34ch; }
+            .db-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 16px; }
+            .db-month .form-select { width: 100%; min-width: 0; height: 44px; border-radius: 12px; font-weight: 600; }
+            .db-clock { height: 44px; border-radius: 12px; padding: 0 16px; gap: 8px; font-size: 15px; }
+            .db-clock > .ui-icon, .db-clock-date, .db-clock-sep { display: none; }
         }
-        .db-card:hover { background: var(--db-hover-bg); border-color: var(--db-hover-line); box-shadow: var(--db-shadow-hover); }
-        .db-card-head { margin-bottom: 16px; }
-        .db-card-title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
-        .db-card-link { width: 28px; height: 28px; border-radius: 8px; align-items: center; justify-content: center; transition: background-color .15s, color .15s; }
-        .db-card-link:hover { background: var(--ss-surface-3); }
+        .db-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--ui-green); display: inline-block; flex: none;
+            box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-green) 45%, transparent); animation: db-pulse 2.4s ease-out infinite; }
+        @keyframes db-pulse { 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 
-        /* donut + legend */
-        .db-legend-row { border-bottom: 1px solid var(--db-line); padding: 10px 0; font-size: 13px; }
-        .db-legend-dot { width: 10px; height: 10px; }
+        /* ---------- card shell ---------- */
+        .db-card { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--db-radius); box-shadow: var(--ui-shadow-sm);
+            padding: 20px; height: 100%; display: flex; flex-direction: column; min-width: 0; }
+        .db-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; min-height: 32px; }
+        .db-card-title { display: flex; align-items: center; gap: 10px; margin: 0; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--ui-text); letter-spacing: -0.01em; }
+        .db-card-sub { color: var(--ui-muted); font-size: 12.5px; margin-top: 1px; }
+        .db-chip { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex: none;
+            background: var(--db-panel); border: 1px solid var(--ui-border); color: var(--ui-text-2); }
+        .db-link { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 600; color: var(--ui-text-2) !important; text-decoration: none;
+            padding: 6px 8px 6px 10px; border-radius: 8px; white-space: nowrap; transition: background-color .15s ease, color .15s ease; }
+        .db-link:hover { background: var(--ui-hover); color: var(--ui-text) !important; }
+        .db-fill { flex: 1 1 auto; min-height: 0; }
+        .db-sub { color: var(--ui-muted); font-size: 12px; }
+        .db-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
 
-        /* engineers */
-        .db-eng { padding: 10px 8px; margin: 0 -8px; border-radius: 12px; transition: background-color .15s; }
-        .db-eng:hover { background: color-mix(in srgb, var(--ss-text) 4%, transparent); }
-        .db-eng img { border: 0; box-shadow: 0 0 0 2px var(--ss-surface), 0 0 0 3px var(--db-line); }
-        .db-eng-bar { height: 6px; background: var(--ss-surface-3); }
-
-        /* calendar */
-        .db-cal-month { font-size: 14px; font-weight: 600; }
-        .db-cal-arrows a, .db-cal-arrows span { border: 0; background: var(--ss-surface-3); }
-        .db-cal th { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
-        .db-cal-day { transition: background-color .15s; }
-        .db-cal-day:not(.out):not(.today):hover { background: var(--ss-surface-3); }
-
-        /* live activity: tiles without borders, table header without a box */
-        .db-live-stats { gap: 10px; }
-        .db-live-stat, .db-live-type { border: 0; background: color-mix(in srgb, var(--ss-text) 3.5%, transparent); border-radius: 14px; transition: background-color .15s; }
-        .db-live-stat:hover, .db-live-type:hover { background: color-mix(in srgb, var(--ss-text) 6%, transparent); }
-        .db-live-icon { width: 40px; height: 40px; border-radius: 12px; }
-        .db-live-label { font-weight: 500; color: var(--ss-muted); }
-        .db-live-num { font-weight: 700; letter-spacing: -.02em; }
-        .db-live-table thead th { background: transparent; border-bottom: 1px solid var(--db-line); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px; }
-        .db-live-table thead th:first-child, .db-live-table thead th:last-child { border-radius: 0; }
-        .db-live-table tbody td { border-bottom: 1px solid var(--db-line); transition: background-color .15s; }
-        .db-live-table tbody tr:hover td { background: color-mix(in srgb, var(--ss-text) 3%, transparent); }
-        .db-live-table tbody tr.db-row-done td { background: color-mix(in srgb, var(--ss-text) 6%, transparent); }
-        .db-live-table tbody tr.db-row-done:hover td { background: color-mix(in srgb, var(--ss-text) 8%, transparent); }
-        .db-unit-ic { border-radius: 10px; background: color-mix(in srgb, var(--ss-text) 4%, transparent); }
-        .db-type-pill, .db-status { font-weight: 600; letter-spacing: .01em; }
-        .db-idle-head { border-top-color: var(--db-line); }
-        .db-gap { border: 0; background: color-mix(in srgb, var(--ss-text) 5%, transparent); }
-
-        /* breakdown summary */
-        .db-total-chip { border-radius: 20px; font-weight: 600; font-size: 12px; padding: 4px 12px; }
-        .db-bd-tools select { border-radius: 9px; border-color: var(--db-line); }
-        .db-chart-plot { background-image: linear-gradient(to top, var(--db-line) 1px, transparent 1px); }
-
-        /* KPI tiles: soft tint of their own colour, refined and consistent */
-        .db-kpi {
-            background: color-mix(in srgb, var(--kpi) 5.5%, var(--ss-surface));
-            border-color: color-mix(in srgb, var(--kpi) 16%, var(--ss-border));
+        /* ---------- KPI cards: big figure, mono meta line, tilted 3D card art ---------- */
+        .db { --db-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              --db-card-bg: linear-gradient(180deg, #FFFFFF 0%, #FBFBFD 100%); --db-art-a: #FFFFFF; --db-art-b: #F1F1F6; --db-art-shadow: rgba(14,15,44,.16); }
+        html[data-bs-theme="dark"] .db { --db-card-bg: linear-gradient(160deg, #222224 0%, #1C1C1E 55%, #1A1A1C 100%);
+              --db-art-a: #2B2B2E; --db-art-b: #1E1E20; --db-art-shadow: rgba(0,0,0,.6); }
+        .db-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+        @media (max-width: 767.98px) { .db-kpis { grid-template-columns: 1fr; } }
+        .db-kpi { position: relative; overflow: hidden; isolation: isolate; display: block; padding: 18px 20px 16px; min-height: 150px;
+            background: var(--db-card-bg); border: 1px solid var(--ui-border); border-radius: var(--db-radius); box-shadow: var(--ui-shadow-sm);
+            color: var(--ui-text); text-decoration: none !important; transition: border-color .2s ease, box-shadow .2s ease; }
+        .db-kpi:hover { border-color: var(--ui-border-strong); box-shadow: var(--ui-shadow); color: var(--ui-text); }
+        .db-kpi-label { position: relative; z-index: 2; font-size: 14px; font-weight: 400; color: var(--ui-text-2); padding-right: 64px; }
+        .db-kpi-num { position: relative; z-index: 2; font-size: 36px; font-weight: 500; letter-spacing: -.04em; line-height: 1.1; margin: 10px 0 12px; color: var(--ui-text); }
+        .db-kpi-trend { position: relative; z-index: 2; font-family: var(--db-mono); font-size: 12px; letter-spacing: .01em; color: var(--ui-muted);
+            padding-right: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .db-kpi-trend b { font-weight: 500; margin-right: 4px; color: var(--ui-muted); }
+        .db-kpi-trend.good b { color: var(--ui-green); }
+        .db-kpi-trend.bad b { color: var(--ui-red); }
+        /* the art: two tilted back cards + the front tile carrying the icon */
+        .db-kpi-icon { position: absolute; right: 34px; bottom: -20px; width: 76px; height: 90px; z-index: 1; border-radius: 14px;
+            transform: rotate(-14deg); background: linear-gradient(160deg, var(--db-art-a) 0%, var(--db-art-b) 100%);
+            border: 1px solid var(--ui-border-strong); color: color-mix(in srgb, var(--kpi) 75%, var(--ui-text-2));
+            box-shadow: -10px 12px 22px -12px var(--db-art-shadow), inset 0 1px 0 rgba(255,255,255,.10);
+            display: flex; align-items: center; justify-content: center; transition: transform .35s cubic-bezier(.34,1.36,.64,1); }
+        .db-kpi-icon svg { width: 26px; height: 26px; }
+        .db-kpi::before, .db-kpi::after { content: ""; position: absolute; z-index: 0; border-radius: 14px; width: 76px; height: 90px; bottom: -30px; right: 2px;
+            background: linear-gradient(160deg, var(--db-art-a) 0%, var(--db-art-b) 100%); border: 1px solid var(--ui-border);
+            transform: rotate(10deg); opacity: .85; transition: transform .35s cubic-bezier(.34,1.36,.64,1); }
+        .db-kpi::before { background-image: linear-gradient(160deg, var(--db-art-a) 0%, var(--db-art-b) 100%), repeating-linear-gradient(0deg, transparent 0 9px, var(--ui-border) 9px 10px); }
+        .db-kpi::after { right: 66px; bottom: -50px; transform: rotate(-28deg); opacity: .5; }
+        /* the one highlighted card: sidebar graphite, white type, a touch of brand orange */
+        .db-kpi.hero { border-color: transparent; color: #fff;
+            background: radial-gradient(90% 120% at 100% 100%, rgba(255, 122, 51, .22) 0%, transparent 60%),
+                        radial-gradient(120% 140% at 0% 0%, #2A2C36 0%, transparent 55%),
+                        linear-gradient(160deg, #1D1F27 0%, #15161C 60%, #101116 100%);
+            box-shadow: 0 1px 2px rgba(10, 11, 16, .25), 0 14px 30px -16px rgba(10, 11, 16, .55), inset 0 1px 0 rgba(255,255,255,.06); }
+        .db-kpi.hero:hover { border-color: transparent; color: #fff; box-shadow: 0 1px 2px rgba(10, 11, 16, .25), 0 18px 34px -16px rgba(10, 11, 16, .65), inset 0 1px 0 rgba(255,255,255,.06); }
+        .db-kpi.hero .db-kpi-label { color: rgba(255,255,255,.72); }
+        .db-kpi.hero .db-kpi-num { color: #fff; }
+        .db-kpi.hero .db-kpi-trend { color: rgba(255,255,255,.62); }
+        .db-kpi.hero .db-kpi-trend b { display: inline-block; padding: 1px 6px; border-radius: 6px; background: rgba(255, 122, 51, .18); color: #FF9A5C; }
+        .db-kpi.hero .db-kpi-icon { background: linear-gradient(160deg, rgba(255, 138, 69, .30), rgba(255, 122, 51, .10)); border-color: rgba(255, 138, 69, .45);
+            color: #FF9A5C; box-shadow: -10px 12px 22px -12px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter: blur(2px); }
+        .db-kpi.hero::before, .db-kpi.hero::after { background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); border-color: rgba(255,255,255,.10); }
+        /* dark mode: same charcoal as its neighbours, a shade richer; the orange icon marks it out (no glow) */
+        html[data-bs-theme="dark"] .db-kpi.hero {
+            background: linear-gradient(160deg, #262628 0%, #1E1E20 55%, #1A1A1C 100%);
+            box-shadow: 0 0 0 1px var(--ui-border); }
+        html[data-bs-theme="dark"] .db-kpi.hero:hover { box-shadow: 0 0 0 1px var(--ui-border-strong); }
+        html[data-bs-theme="dark"] .db-kpi.hero::before, html[data-bs-theme="dark"] .db-kpi.hero::after { background: linear-gradient(160deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); border-color: rgba(255,255,255,.07); }
+        html[data-bs-theme="dark"] .db-kpi.hero .db-kpi-icon { box-shadow: -10px 12px 22px -12px rgba(0, 0, 0, .7); }
+        /* 'orange' variant: full brand orange in both themes (switch with $heroStyle) */
+        .db-kpi.hero.hero-orange, html[data-bs-theme="dark"] .db-kpi.hero.hero-orange {
+            background: radial-gradient(120% 140% at 0% 0%, #FF9454 0%, transparent 55%), linear-gradient(150deg, #F2722E 0%, #E35B16 60%, #D24E0C 100%);
+            box-shadow: 0 1px 2px rgba(150, 50, 0, .2), 0 14px 30px -16px rgba(226, 88, 22, .55); }
+        .db-kpi.hero.hero-orange:hover, html[data-bs-theme="dark"] .db-kpi.hero.hero-orange:hover { box-shadow: 0 1px 2px rgba(150, 50, 0, .2), 0 18px 34px -16px rgba(226, 88, 22, .65); }
+        .db-kpi.hero.hero-orange .db-kpi-label { color: rgba(255,255,255,.88); }
+        .db-kpi.hero.hero-orange .db-kpi-trend { color: rgba(255,255,255,.9); }
+        .db-kpi.hero.hero-orange .db-kpi-trend b { background: rgba(255,255,255,.2); color: #fff; }
+        .db-kpi.hero.hero-orange .db-kpi-icon, html[data-bs-theme="dark"] .db-kpi.hero.hero-orange .db-kpi-icon {
+            background: linear-gradient(160deg, rgba(255,255,255,.34), rgba(255,255,255,.12)); border-color: rgba(255,255,255,.42); color: #fff;
+            box-shadow: -10px 12px 22px -12px rgba(120, 35, 0, .55), inset 0 1px 0 rgba(255,255,255,.35); }
+        .db-kpi.hero.hero-orange::before, .db-kpi.hero.hero-orange::after,
+        html[data-bs-theme="dark"] .db-kpi.hero.hero-orange::before, html[data-bs-theme="dark"] .db-kpi.hero.hero-orange::after {
+            background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.06)); border-color: rgba(255,255,255,.25); }
+        .db-kpi:hover .db-kpi-icon { transform: rotate(-8deg) translateY(-4px); }
+        .db-kpi:hover::before { transform: rotate(14deg) translateY(-2px); }
+        /* phones: one card per row — smaller art, more room for the meta line */
+        @media (max-width: 575.98px) {
+            .db-kpi { min-height: 132px; }
+            .db-kpi-icon { right: 18px; width: 62px; height: 74px; }
+            .db-kpi::before, .db-kpi::after { width: 62px; height: 74px; }
+            .db-kpi-trend { padding-right: 86px; }
+            .db-kpi-num { font-size: 32px; }
         }
-        a.db-kpi:hover {
-            background: color-mix(in srgb, var(--kpi) 9%, var(--ss-surface));
-            border-color: color-mix(in srgb, var(--kpi) 38%, var(--ss-border));
+        /* narrow cards: drop the art so the label and trend keep their room */
+        @media (min-width: 768px) and (max-width: 1279.98px) {
+            .db-kpi-icon, .db-kpi::before, .db-kpi::after { display: none; }
+            .db-kpi-label, .db-kpi-trend { padding-right: 0; }
+            .db-kpi { min-height: 0; }
         }
-        .db-kpi-icon { background: color-mix(in srgb, var(--kpi) 14%, var(--ss-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kpi) 12%, transparent); }
-        .db-kpi.priority { background: color-mix(in srgb, var(--ss-red) 6%, var(--ss-surface)); }
 
-        /* every card fills its row: content uses the free space, footers sit on the bottom edge */
-        .db-card { display: flex; flex-direction: column; }
-        .db-fill { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
-        .db-fill-top { justify-content: flex-start; }
-        .db-card-foot { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--db-line); display: flex; }
-        .db-card-foot-col { flex-direction: column; gap: 12px; }
-        .db-foot-stat { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-        .db-foot-stat + .db-foot-stat { padding-left: 14px; border-left: 1px solid var(--db-line); margin-left: 14px; }
-        .db-foot-stat span { font-size: 11.5px; color: var(--ss-muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .db-foot-stat strong { font-size: 18px; font-weight: 700; color: var(--ss-text); letter-spacing: -.01em; line-height: 1.2; }
-        .db-share { display: flex; height: 8px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--ss-surface-3); }
-        .db-share span { display: block; height: 100%; }
-        .db-chart { flex: 1 1 auto; height: auto; min-height: 240px; }
+        /* ---------- units by type: gauge ---------- */
+        .db-gauge { position: relative; width: min(100%, 224px); margin: 0 auto 6px; }
+        .db-gauge svg { display: block; width: 100%; height: auto; overflow: visible; }
+        .db-gauge-mid { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; }
+        .db-gauge-mid strong { display: block; font-size: 32px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--ui-text); }
+        .db-gauge-mid span { display: block; font-size: 12px; color: var(--ui-muted); margin-top: 6px; }
+        .db-avail { display: flex; justify-content: center; margin-bottom: 14px; }
+        .db-avail span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; }
+        .db-avail .good { color: var(--ui-green); background: var(--ui-green-soft); }
+        .db-avail .bad { color: var(--ui-red); background: var(--ui-red-soft); }
+        .db-legend-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .db-legend-tbl td { padding: 7px 0; border-top: 1px solid var(--ui-border); color: var(--ui-text-2); }
+        .db-legend-tbl td:first-child { display: flex; align-items: center; gap: 9px; }
+        .db-legend-tbl td.num { text-align: right; color: var(--ui-text); font-weight: 600; width: 50px; }
+        .db-legend-tbl td.pct { text-align: right; color: var(--ui-muted); width: 52px; font-size: 12px; }
+        .db-sq { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 
-        @media (prefers-reduced-motion: reduce) {
-            .db-kpi, .db-card, .db-eng, .db-live-stat, .db-live-type { transition: none; }
-            a.db-kpi:hover { transform: none; }
+        /* ---------- units by engineer: workload rows (stack cleanly at any card width) ---------- */
+        .db-wl-head { display: flex; justify-content: space-between; padding: 8px 12px; border-radius: 10px; background: var(--db-panel);
+            border: 1px solid var(--ui-border); color: var(--ui-muted); font-size: 11.5px; font-weight: 500; margin-bottom: 2px; }
+        .db-wl-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 9px; align-items: center;
+            padding: 12px 2px; border-bottom: 1px solid var(--ui-border); }
+        .db-wl-row:last-child { border-bottom: 0; }
+        .db-wl-row img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+        .db-wl-who { min-width: 0; }
+        .db-wl-who span, .db-wl-who small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .db-wl-who span { font-size: 13px; font-weight: 600; color: var(--ui-text); }
+        .db-wl-who small { font-size: 12px; color: var(--ui-muted); margin-top: 1px; }
+        .db-wl-bar { grid-column: 2 / -1; height: 6px; border-radius: 99px; background: var(--db-track); overflow: hidden; }
+        .db-wl-bar i { display: block; height: 100%; border-radius: 99px; background: var(--db-c6); }
+        .db-load { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+        .db-load::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+        .db-load.good { color: var(--ui-green); background: var(--ui-green-soft); }
+        .db-load.warn { color: var(--ui-amber); background: var(--ui-amber-soft); }
+        .db-load.flat { color: var(--ui-text-2); background: var(--ui-hover); }
+        .db-wl-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 14px; padding-top: 12px;
+            border-top: 1px dashed var(--ui-border-strong); font-size: 12px; color: var(--ui-muted); }
+        .db-wl-foot span { white-space: nowrap; }
+        .db-wl-foot b { color: var(--ui-text); font-weight: 600; }
+
+        /* ---------- calendar ---------- */
+        .db-cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .db-cal-month { font-size: 13.5px; font-weight: 600; color: var(--ui-text); }
+        .db-cal-arrows { display: flex; gap: 4px; }
+        .db-cal-arrows a, .db-cal-arrows span { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+            color: var(--ui-text-2); border: 1px solid var(--ui-border); transition: background-color .15s ease; }
+        .db-cal-arrows a:hover { background: var(--ui-hover); color: var(--ui-text); }
+        .db-cal-arrows span { opacity: .4; }
+        .db-cal { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        .db-cal th { font-size: 11px; font-weight: 500; color: var(--ui-muted); text-align: center; padding: 6px 0 8px; }
+        .db-cal td { text-align: center; padding: 2px 0; }
+        .db-cal-day { position: relative; width: 32px; height: 32px; margin: 0 auto; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+            font-size: 12.5px; font-weight: 500; color: var(--ui-text-2); }
+        .db-cal-day.out { opacity: .35; }
+        .db-cal-day.today { background: var(--db-c2); color: #fff; font-weight: 600; box-shadow: 0 6px 14px -6px rgba(226, 88, 22, .6); }
+        .db-cal-day.has-bd { cursor: pointer; color: var(--ui-text); font-weight: 600; transition: background-color .15s ease; }
+        .db-cal-day.today.has-bd { color: #fff; }
+        .db-cal-day.today.has-bd::after { background: #fff; }
+        .db-cal-day.has-bd::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--ui-red); }
+        .db-cal-day.has-bd:not(.today):hover { background: var(--ui-hover); }
+        .db-cal-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ui-muted); white-space: nowrap; }
+
+        /* ---------- breakdown chart ---------- */
+        .db-bd-tools { display: flex; gap: 8px; margin-bottom: 16px; }
+        .db-bd-tools .form-select { height: 36px; border-radius: 10px; font-size: 13px; }
+        .db-btn-ghost { height: 36px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 600; white-space: nowrap;
+            background: var(--ui-surface); color: var(--ui-text); border: 1px solid var(--ui-border-strong); transition: background-color .15s ease; }
+        .db-btn-ghost:hover { background: var(--ui-hover); }
+        .db-total { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap;
+            background: var(--db-panel); border: 1px solid var(--ui-border); color: var(--ui-text-2); }
+        .db-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 14px; font-size: 12px; color: var(--ui-text-2); }
+        .db-legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .db-legend i { width: 8px; height: 8px; border-radius: 2px; }
+        .db-chart { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; height: 220px; }
+        /* side by side with Live Activity: the chart grows to fill its card, so both cards end level with no empty gap */
+        @media (min-width: 1200px) { .db-chart { flex: 1 1 auto; height: auto; min-height: 220px; } }
+        .db-chart-y { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--ui-muted); text-align: right; padding-bottom: 20px; }
+        .db-chart-y span { line-height: 1; }
+        .db-chart-plot { position: relative; display: flex; align-items: flex-end; gap: 3px; padding-bottom: 20px;
+            background: repeating-linear-gradient(to bottom, var(--ui-border) 0 1px, transparent 1px 25%) 0 0 / 100% calc(100% - 20px) no-repeat; }
+        .db-bar { position: relative; flex: 1 1 0; height: 100%; display: flex; flex-direction: column-reverse; gap: 1px; border-radius: 4px; }
+        .db-bar i { display: block; width: 100%; border-radius: 3px; min-height: 3px; }
+        .db-bar.has { cursor: pointer; }
+        .db-bar.has:hover { background: color-mix(in srgb, var(--ui-text) 4%, transparent); }
+        .db-bar-x { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10.5px; color: var(--ui-muted); }
+        .db-bar.today .db-bar-x { color: var(--ui-text); font-weight: 600; }
+        .db-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 40px 0; color: var(--ui-muted); font-size: 13px; }
+        .db-empty .db-chip { width: 44px; height: 44px; border-radius: 12px; color: var(--ui-green); }
+
+        /* ---------- live activity ---------- */
+        .db-live-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--db-panel); border: 1px solid var(--ui-border);
+            border-radius: 12px; margin-bottom: 16px; }
+        .db-live-stats > div { padding: 12px 14px; min-width: 0; }
+        .db-live-stats > div + div { border-left: 1px solid var(--ui-border); }
+        @media (max-width: 1599.98px) {
+            .db-live-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .db-live-stats > div:nth-child(4) { border-left: 0; }
+            .db-live-stats > div:nth-child(n+4) { border-top: 1px solid var(--ui-border); }
         }
+        @media (max-width: 575.98px) {
+            .db-live-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .db-live-stats > div:nth-child(n) { border-left: 1px solid var(--ui-border); border-top: 0; }
+            .db-live-stats > div:nth-child(odd) { border-left: 0; }
+            .db-live-stats > div:nth-child(n+3) { border-top: 1px solid var(--ui-border); }
+            /* card headers: "View all" becomes a compact arrow button so long titles keep their room */
+            .db-link { font-size: 0; width: 32px; height: 32px; padding: 0; justify-content: center; border: 1px solid var(--ui-border); flex: none; }
+            .db-card-title { white-space: normal; }
+        }
+        .db-live-label { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ui-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .db-live-num { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 600; color: var(--ui-text); margin-top: 3px; letter-spacing: -0.01em; }
+        .db-leave-note { font-size: 11px; font-weight: 600; color: var(--ui-text-2); background: var(--ui-hover); border-radius: 6px; padding: 2px 6px; letter-spacing: 0; }
+
+        .db-live-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+        .db-live-table thead th { background: var(--db-panel); color: var(--ui-muted); font-size: 11.5px; font-weight: 500; padding: 9px 12px; white-space: nowrap;
+            border-top: 1px solid var(--ui-border); border-bottom: 1px solid var(--ui-border); }
+        .db-live-table thead th:first-child { border-left: 1px solid var(--ui-border); border-radius: 10px 0 0 10px; }
+        .db-live-table thead th:last-child { border-right: 1px solid var(--ui-border); border-radius: 0 10px 10px 0; }
+        .db-live-table tbody td { padding: 11px 12px; color: var(--ui-text-2); border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
+        .db-live-table tbody tr:last-child td { border-bottom: 0; }
+        .db-live-table tbody tr:hover td { background: color-mix(in srgb, var(--ui-text) 2.5%, transparent); }
+        .db-row-done td { opacity: .7; }
+        .db-row-leave td { opacity: .6; }
+        .db-unit-ic { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex: none;
+            background: var(--db-panel); border: 1px solid var(--ui-border); }
+        .db-unit-name { font-weight: 600; color: var(--ui-text); }
+        .db-type-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; font-size: 11.5px; font-weight: 600 !important; line-height: 1; white-space: nowrap; }
+        .db-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; }
+        .db-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ui-text-2); white-space: nowrap; }
+        .db-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .db-st-progress { color: var(--ui-green); }
+        .db-st-done::before { background: var(--ui-muted); }
+        .db-st-hold::before { background: var(--ui-blue); }
+        .db-st-pending { color: var(--ui-amber); }
+        .db-st-leave::before { background: var(--ui-violet); }
+        .db-row-link { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--ui-muted); }
+        .db-row-link:hover { background: var(--ui-hover); color: var(--ui-text); }
+        .db-idle-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid var(--ui-border); }
+        .db-idle-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ui-text); margin-bottom: 2px; }
+        .db-idle-title .ui-icon { color: var(--ui-muted); }
+        .db-idle-side { text-align: right; white-space: nowrap; flex: none; }
+        .db-idle-side a { color: var(--ui-text-2); }
+        @media (max-width: 575.98px) {
+            .db-idle-head { flex-direction: column; align-items: stretch; }
+            .db-idle-side { display: flex; align-items: baseline; justify-content: space-between; text-align: left; }
+        }
+        .db-idle-total { font-size: 20px; font-weight: 600; color: var(--ui-text); letter-spacing: -0.01em; }
+        .db-gap { display: inline-block; font-size: 11.5px; color: var(--ui-text-2); background: var(--db-panel); border: 1px solid var(--ui-border);
+            border-radius: 6px; padding: 1px 7px; margin: 1px 4px 1px 0; white-space: nowrap; }
+
+        /* ---------- breakdown modal ---------- */
+        .bd-modal-table { width: 100%; font-size: 13px; }
+        .bd-modal-table th { color: var(--ui-muted); font-weight: 500; font-size: 12px; padding: 8px; border-bottom: 1px solid var(--ui-border); }
+        .bd-modal-table td { padding: 10px 8px; border-bottom: 1px solid var(--ui-border); vertical-align: top; color: var(--ui-text-2); }
+        .bd-modal-table tr:last-child td { border-bottom: 0; }
     </style>
 
     <div class="db">
-        {{-- Greeting + clock --}}
+        {{-- Header --}}
         <div class="db-head">
             <div>
-                <h3 class="db-greet">{{ $greeting }}, {{ \Illuminate\Support\Str::of($user->name)->before(' ') }} 👋</h3>
-                <p class="db-greet-sub">Here's what's happening with your maintenance operations today.</p>
+                <div class="db-eyebrow">{{ now()->format('l, j F') }}</div>
+                <h3 class="db-greet">{{ $greeting }}, {{ \Illuminate\Support\Str::of($user->name)->before(' ') }}</h3>
+                <p class="db-greet-sub">Here's what's happening across your {{ number_format($kpi['projects']) }} live projects today.</p>
             </div>
-            <div class="db-clock">
-                <div class="db-clock-icon"><x-ui-icon name="calendar" size="20" /></div>
-                <div>
-                    <div class="db-clock-date">{{ now()->format('l, d F Y') }}</div>
-                    <div class="db-clock-time" id="dbClock">{{ now()->format('h:i A') }}</div>
+            <div class="db-tools">
+                <form method="GET" action="{{ route('dashboard') }}" class="db-month m-0">
+                    <select name="month" class="form-select" onchange="this.form.submit()" aria-label="Month">
+                        @foreach ($monthOptions as $value => $label)
+                            <option value="{{ $value }}" {{ $monthStart->format('Y-m') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </form>
+                <div class="db-clock">
+                    <x-ui-icon name="calendar" size="16" />
+                    <span class="db-clock-date">{{ now()->format('D, d M Y') }}</span>
+                    <span class="db-clock-sep"></span>
+                    <b id="dbClock">{{ now()->format('h:i A') }}</b>
+                    <span class="db-pulse" title="Live"></span>
                 </div>
-                <span class="db-live-badge"><span class="db-pulse"></span> Live</span>
             </div>
         </div>
 
-        {{-- Month selector --}}
-        <form method="GET" action="{{ route('dashboard') }}" class="db-month">
-            <span class="db-month-label">{{ $monthStart->format('F') }} operation</span>
-            <select name="month" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Month">
-                @foreach ($monthOptions as $value => $label)
-                    <option value="{{ $value }}" {{ $monthStart->format('Y-m') === $value ? 'selected' : '' }}>{{ $label }}</option>
-                @endforeach
-            </select>
-        </form>
-
         {{-- KPI cards --}}
         <div class="db-kpis">
-            <a href="{{ route('admin.contracts.index', ['view' => 'grid']) }}" class="db-kpi" style="--kpi:#3B6FD8;">
-                <div class="db-kpi-icon"><x-ui-icon name="building" size="24" /></div>
-                <div class="db-kpi-body">
-                    <div class="db-kpi-label">Total Projects</div>
-                    <div class="db-kpi-num">{{ number_format($kpi['projects']) }}</div>
-                    <div class="db-kpi-trend {{ $kpi['projects_new'] ? '' : 'muted' }}"><x-ui-icon name="arrow-up" size="13" stroke="2.4" /> {{ $kpi['projects_new'] }} this month</div>
-                </div>
-            </a>
-            <a href="{{ route('admin.contracts.index') }}" class="db-kpi" style="--kpi:#139A7B;">
-                <div class="db-kpi-icon"><x-ui-icon name="layers" size="24" /></div>
-                <div class="db-kpi-body">
-                    <div class="db-kpi-label">Total Units</div>
-                    <div class="db-kpi-num">{{ number_format($kpi['units']) }}</div>
-                    <div class="db-kpi-trend {{ $kpi['units_new'] ? '' : 'muted' }}"><x-ui-icon name="arrow-up" size="13" stroke="2.4" /> {{ $kpi['units_new'] }} this month</div>
-                </div>
-            </a>
-            <a href="{{ route('admin.job-types.breakdown', ['month' => $monthStart->month, 'year' => $monthStart->year]) }}" class="db-kpi" style="--kpi:#6B57D2;">
-                <div class="db-kpi-icon"><x-ui-icon name="activity" size="24" /></div>
-                <div class="db-kpi-body">
-                    <div class="db-kpi-label">Breakdown</div>
-                    <div class="db-kpi-num">{{ $kpi['breakdowns'] }}</div>
-                    @if (! is_null($breakdownTrend))
-                        {{-- more breakdowns = bad --}}
-                        <div class="db-kpi-trend {{ $breakdownTrend > 0 ? 'bad' : '' }}">
-                            <x-ui-icon :name="$breakdownTrend > 0 ? 'arrow-up' : 'arrow-down'" size="13" stroke="2.4" /> {{ abs($breakdownTrend) }}% vs last month
-                        </div>
-                    @else
-                        <div class="db-kpi-trend muted">recorded this month</div>
-                    @endif
-                </div>
-            </a>
-            <a href="{{ route('admin.shutdown-units.index') }}" class="db-kpi {{ $kpi['shutdown'] > 0 ? 'priority' : '' }}" style="--kpi:#D9484A;"
-                title="Click to see every elevator that is currently shut down">
-                <div class="db-kpi-icon"><x-ui-icon name="alert" size="24" /></div>
-                @if ($kpi['shutdown'] > 0)<span class="db-flag">PRIORITY</span>@endif
-                <div class="db-kpi-body">
-                    <div class="db-kpi-label">Shutdown Units</div>
-                    <div class="db-kpi-num">{{ $kpi['shutdown'] }}</div>
-                    <div class="db-kpi-trend {{ $kpi['shutdown'] > 0 ? 'bad' : 'muted' }}">{{ $kpi['shutdown'] > 0 ? 'view the list' : 'all working' }}</div>
-                </div>
-            </a>
-            <a href="{{ route('admin.job-types.casual-job') }}" class="db-kpi" style="--kpi:#D9822B;">
-                <div class="db-kpi-icon"><x-ui-icon name="wrench" size="24" /></div>
-                <div class="db-kpi-body">
-                    <div class="db-kpi-label">Casual Jobs</div>
-                    <div class="db-kpi-num">{{ $kpi['casual_open'] }}</div>
-                    <div class="db-kpi-trend muted">pending / in progress</div>
-                </div>
-            </a>
-            <a href="{{ route('admin.job-types.repair', ['month' => $monthStart->month, 'year' => $monthStart->year, 'status' => 'completed']) }}" class="db-kpi" style="--kpi:#1489A8;">
-                <div class="db-kpi-icon"><x-ui-icon name="settings" size="24" /></div>
-                <div class="db-kpi-body">
-                    <div class="db-kpi-label">Repair</div>
-                    <div class="db-kpi-num">{{ $kpi['repairs_done'] }}</div>
-                    @if (! is_null($repairTrend))
-                        <div class="db-kpi-trend {{ $repairTrend < 0 ? 'bad' : '' }}">
-                            <x-ui-icon :name="$repairTrend >= 0 ? 'arrow-up' : 'arrow-down'" size="13" stroke="2.4" /> {{ abs($repairTrend) }}% vs last month
-                        </div>
-                    @else
-                        <div class="db-kpi-trend muted">completed this month</div>
-                    @endif
-                </div>
-            </a>
+            @foreach ($kpiCards as $card)
+                @php [$pre, $bold, $post, $tone] = $card['trend']; @endphp
+                <a href="{{ $card['url'] }}" class="db-kpi {{ ! empty($card['hero']) ? 'hero hero-' . $heroStyle : '' }}" style="--kpi: {{ $card['color'] }};">
+                    <div class="db-kpi-icon"><x-ui-icon :name="$card['icon']" size="26" /></div>
+                    <div class="db-kpi-label">{{ $card['label'] }}</div>
+                    <div class="db-kpi-num">{{ $card['value'] }}</div>
+                    <div class="db-kpi-trend {{ $tone }}">@if ($bold !== '')<b>{{ $bold }}</b>@endif{{ $post }}</div>
+                </a>
+            @endforeach
         </div>
 
         {{-- Units by type · Units by engineer · Calendar --}}
         <div class="row g-3 mb-3">
-            <div class="col-xxl-4 col-lg-6">
+            <div class="col-xl-4 col-md-6">
                 <div class="db-card">
                     <div class="db-card-head">
-                        <p class="db-card-title">Total Units by Equipment Type</p>
-                        <a href="{{ route('admin.contracts.index') }}" class="db-card-link" aria-label="Open master list"><x-ui-icon name="chevron-right" size="18" /></a>
+                        <p class="db-card-title"><span class="db-chip"><x-ui-icon name="pie" size="16" /></span> Units by Type</p>
+                        <a href="{{ route('admin.contracts.index') }}" class="db-link">View all <x-ui-icon name="chevron-right" size="14" /></a>
                     </div>
                     @if ($unitTypes->isEmpty())
-                        <div class="db-fill"><p class="text-muted small mb-0">No units yet.</p></div>
+                        <div class="db-fill db-empty"><span>No units yet.</span></div>
                     @else
-                        <div class="db-fill">
-                        <div class="db-donut-wrap">
-                            <div class="db-donut">
-                                <svg viewBox="0 0 42 42" aria-hidden="true">
-                                    <circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--ss-surface-3)" stroke-width="5"></circle>
-                                    @foreach ($donutSegments as $seg)
-                                        <circle cx="21" cy="21" r="15.9155" fill="none" stroke="{{ $seg['color'] }}" stroke-width="5"
-                                            stroke-dasharray="{{ max(0, $seg['share'] - 0.6) }} {{ 100 - max(0, $seg['share'] - 0.6) }}"
-                                            stroke-dashoffset="{{ $seg['offset'] }}"></circle>
+                        <div class="db-fill d-flex flex-column justify-content-center">
+                            <div class="db-gauge">
+                                <svg viewBox="0 0 200 108" aria-hidden="true">
+                                    <path d="M14 100 A86 86 0 0 1 186 100" pathLength="100" fill="none" stroke="var(--db-track)" stroke-width="18"></path>
+                                    @foreach ($gauge as $seg)
+                                        <path d="M14 100 A86 86 0 0 1 186 100" pathLength="100" fill="none" stroke="{{ $seg['color'] }}" stroke-width="18"
+                                            stroke-dasharray="{{ $seg['len'] }} 200" stroke-dashoffset="{{ $seg['offset'] }}"></path>
                                     @endforeach
                                 </svg>
-                                <div class="db-donut-center">
+                                <div class="db-gauge-mid">
                                     <strong>{{ number_format($kpi['units']) }}</strong>
-                                    <span>Total Units</span>
+                                    <span>total units</span>
                                 </div>
                             </div>
-                            <div>
-                                @foreach ($unitTypes as $type => $total)
-                                    <div class="db-legend-row">
-                                        <span class="db-legend-dot" style="background: {{ $typeColors[$loop->index % count($typeColors)] }};"></span>
-                                        <span>{{ $type }}</span>
-                                        <strong>{{ $total }}</strong>
-                                        <span class="db-sub text-end">{{ round($total / $donutTotal * 100, 1) }}%</span>
-                                    </div>
-                                @endforeach
+                            <div class="db-avail">
+                                @if ($kpi['shutdown'])
+                                    <span class="bad"><span class="db-dot" style="background: currentColor;"></span>{{ $kpi['shutdown'] }} shut down · {{ $workingPct }}% available</span>
+                                @else
+                                    <span class="good"><span class="db-dot" style="background: currentColor;"></span>All {{ number_format($working) }} working · {{ $workingPct }}% available</span>
+                                @endif
                             </div>
-                        </div>
-                        </div>
-                        @php
-                            $working = max(0, $kpi['units'] - $kpi['shutdown']);
-                            $workingPct = $kpi['units'] ? round($working / $kpi['units'] * 100) : 0;
-                        @endphp
-                        <div class="db-card-foot">
-                            <div class="db-foot-stat"><span>Working</span><strong>{{ number_format($working) }}</strong></div>
-                            <div class="db-foot-stat"><span>Shut down</span><strong class="{{ $kpi['shutdown'] ? 'text-danger' : '' }}">{{ $kpi['shutdown'] }}</strong></div>
-                            <div class="db-foot-stat"><span>Availability</span><strong>{{ $workingPct }}%</strong></div>
+                            <table class="db-legend-tbl">
+                                @foreach ($unitTypes as $type => $total)
+                                    <tr>
+                                        <td><span class="db-sq" style="background: {{ $typeColors[$loop->index % count($typeColors)] }};"></span>{{ $type }}</td>
+                                        <td class="num">{{ $total }}</td>
+                                        <td class="pct">{{ round($total / $donutTotal * 100) }}%</td>
+                                    </tr>
+                                @endforeach
+                            </table>
                         </div>
                     @endif
                 </div>
             </div>
 
-            <div class="col-xxl-4 col-lg-6">
+            <div class="col-xl-4 col-md-6">
                 <div class="db-card">
                     <div class="db-card-head">
-                        <p class="db-card-title">Units by Engineer</p>
-                        <a href="{{ route('admin.team.index') }}" class="db-card-link" aria-label="Open team"><x-ui-icon name="chevron-right" size="18" /></a>
+                        <p class="db-card-title"><span class="db-chip"><x-ui-icon name="users" size="16" /></span> Engineer Workload</p>
+                        <a href="{{ route('admin.team.index') }}" class="db-link">View all <x-ui-icon name="chevron-right" size="14" /></a>
                     </div>
-                    <div class="db-fill">
-                    @forelse ($unitsByEngineer as $engineer)
-                        @php $color = $engineerColors[$loop->index % count($engineerColors)]; @endphp
-                        <div class="db-eng">
-                            <img src="{{ user_avatar($engineer->image_path) }}" alt="">
-                            <div class="flex-grow-1 min-w-0">
-                                <div class="d-flex justify-content-between align-items-baseline gap-2">
-                                    <span class="db-eng-name text-truncate">{{ $engineer->name }}</span>
-                                    <span class="db-eng-count"><strong>{{ $engineer->total }}</strong> units · {{ $kpi['units'] ? round($engineer->total / $kpi['units'] * 100) : 0 }}%</span>
+                    @if ($unitsByEngineer->isEmpty())
+                        <div class="db-fill db-empty"><span>No units assigned to engineers yet.</span></div>
+                    @else
+                        <div class="db-fill">
+                            <div class="db-wl-head"><span>Engineer</span><span>Load</span></div>
+                            @foreach ($unitsByEngineer as $engineer)
+                                @php [$loadLabel, $loadClass] = $loadOf($engineer); @endphp
+                                <div class="db-wl-row">
+                                    <img src="{{ user_avatar($engineer->image_path, $engineer->name) }}" alt="">
+                                    <div class="db-wl-who">
+                                        <span>{{ $engineer->name }}</span>
+                                        <small>{{ number_format($engineer->total) }} {{ \Illuminate\Support\Str::plural('unit', $engineer->total) }} · {{ round($engineer->total / $engTotal * 100) }}%</small>
+                                    </div>
+                                    <span class="db-load {{ $loadClass }}">{{ $loadLabel }}</span>
+                                    <div class="db-wl-bar" title="{{ round($engineer->total / $engTotal * 100) }}% of units"><i style="width: {{ round($engineer->total / $engMax * 100) }}%;{{ $loop->first ? ' background: var(--db-c2);' : '' }}"></i></div>
                                 </div>
-                                <div class="db-eng-bar"><span style="width: {{ round($engineer->total / $maxEngineer * 100) }}%; background: {{ $color }};"></span></div>
-                            </div>
+                            @endforeach
                         </div>
-                    @empty
-                        <p class="text-muted small mb-0">No units assigned to engineers yet.</p>
-                    @endforelse
-                    </div>
-                    @if ($unitsByEngineer->isNotEmpty())
-                        @php
-                            $assignedUnits = (int) $unitsByEngineer->whereNotNull('id')->sum('total');
-                            $engineerCount = $unitsByEngineer->whereNotNull('id')->count();
-                            $shareTotal = max(1, (int) $unitsByEngineer->sum('total'));
-                        @endphp
-                        <div class="db-card-foot db-card-foot-col">
-                            <div class="db-share" aria-hidden="true">
-                                @foreach ($unitsByEngineer as $engineer)
-                                    <span style="width: {{ $engineer->total / $shareTotal * 100 }}%; background: {{ $engineerColors[$loop->index % count($engineerColors)] }};" title="{{ $engineer->name }}: {{ $engineer->total }}"></span>
-                                @endforeach
-                            </div>
-                            <div class="d-flex">
-                                <div class="db-foot-stat"><span>Engineers</span><strong>{{ $engineerCount }}</strong></div>
-                                <div class="db-foot-stat"><span>Units assigned</span><strong>{{ number_format($assignedUnits) }}</strong></div>
-                                <div class="db-foot-stat"><span>Avg per engineer</span><strong>{{ $engineerCount ? round($assignedUnits / $engineerCount) : 0 }}</strong></div>
-                            </div>
+                        <div class="db-wl-foot">
+                            <span><b>{{ $engineerCount }}</b> {{ \Illuminate\Support\Str::plural('engineer', $engineerCount) }} · <b>{{ number_format($assignedUnits) }}</b> units</span>
+                            <span>Avg <b>{{ round($engAvg) }}</b> per engineer</span>
                         </div>
                     @endif
                 </div>
             </div>
 
-            <div class="col-xxl-4 col-lg-12">
+            <div class="col-xl-4 col-md-12">
                 <div class="db-card">
-                    <div class="db-card-head mb-2">
-                        <p class="db-card-title">Calendar</p>
-                        <span class="db-sub d-inline-flex align-items-center gap-1"><span class="db-dot" style="background: var(--ss-red);"></span> breakdown day — click to view</span>
+                    <div class="db-card-head">
+                        <p class="db-card-title"><span class="db-chip"><x-ui-icon name="calendar" size="16" /></span> Calendar</p>
+                        <span class="db-cal-key"><span class="db-dot" style="background: var(--ui-red);"></span> Breakdown day</span>
                     </div>
                     <div class="db-cal-nav">
                         <span class="db-cal-month">{{ $monthStart->format('F Y') }}</span>
@@ -544,15 +530,17 @@
 
         {{-- Live activity · Breakdown summary --}}
         <div class="row g-3">
-            <div class="col-xxl-7">
+            <div class="col-xl-7">
                 <div class="db-card">
                     <div class="db-card-head">
-                        <div>
-                            <p class="db-card-title"><span class="db-pulse"></span> Live Maintenance Activity</p>
-                            <div class="db-sub mt-1">Real-time view of today's work across all units</div>
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <span class="db-chip"><x-ui-icon name="activity" size="16" /></span>
+                            <div class="min-w-0">
+                                <p class="db-card-title">Live Maintenance Activity <span class="db-pulse"></span></p>
+                                <div class="db-card-sub">Today's work across all units</div>
+                            </div>
                         </div>
-                        <a href="{{ route('admin.tracking.index', ['from' => now()->toDateString(), 'to' => now()->toDateString()]) }}"
-                            class="small fw-semibold d-inline-flex align-items-center" style="color: var(--ss-primary);">View All <x-ui-icon name="chevron-right" size="14" /></a>
+                        <a href="{{ route('admin.tracking.index', ['from' => now()->toDateString(), 'to' => now()->toDateString()]) }}" class="db-link">View all <x-ui-icon name="chevron-right" size="14" /></a>
                     </div>
                     <div id="liveActivity">
                         @include('dashboard._live', ['live' => $live])
@@ -560,14 +548,20 @@
                 </div>
             </div>
 
-            <div class="col-xxl-5">
+            <div class="col-xl-5">
                 <div class="db-card">
                     <div class="db-card-head">
-                        <p class="db-card-title">Breakdown Summary</p>
-                        <span class="db-total-chip">Total {{ $breakdownSummary['total'] }}</span>
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <span class="db-chip"><x-ui-icon name="bar-chart" size="16" /></span>
+                            <div class="min-w-0">
+                                <p class="db-card-title">Breakdown Summary</p>
+                                <div class="db-card-sub">Breakdowns per day in {{ $monthStart->format('F') }}</div>
+                            </div>
+                        </div>
+                        <span class="db-total">Total {{ $breakdownSummary['total'] }}</span>
                     </div>
                     <div class="db-bd-tools">
-                        <select id="bdDaySelect" class="form-select form-select-sm" aria-label="Day">
+                        <select id="bdDaySelect" class="form-select" aria-label="Day">
                             <option value="">Pick a day…</option>
                             @foreach ($breakdownSummary['dates'] as $i => $date)
                                 @if ($dayTotals[$i] > 0)
@@ -575,7 +569,7 @@
                                 @endif
                             @endforeach
                         </select>
-                        <button type="button" id="bdDayBtn" class="btn btn-sm btn-primary text-nowrap">View causes</button>
+                        <button type="button" id="bdDayBtn" class="db-btn-ghost">View causes</button>
                     </div>
 
                     @if ($breakdownSummary['total'] > 0)
@@ -603,18 +597,18 @@
                                                 <i style="height: {{ $s['data'][$i] / $chartMax * 100 }}%; background: {{ $causeColors[$loop->index % count($causeColors)] }};"></i>
                                             @endif
                                         @endforeach
-                                        @if ($dayNum === 1 || $dayNum % 3 === 0)
+                                        @if ($dayNum === 1 || $dayNum % 5 === 0)
                                             <span class="db-bar-x">{{ $dayNum }}</span>
                                         @endif
                                     </div>
                                 @endforeach
                             </div>
                         </div>
-                        <div class="db-sub mt-3">Breakdowns per day, coloured by cause — click a bar for that day's details.</div>
+                        <div class="db-sub mt-3">Coloured by cause — click a bar to see that day's details.</div>
                     @else
-                        <div class="db-fill text-center py-5">
-                            <div class="db-unit-ic mx-auto mb-2" style="width:48px;height:48px;border-radius:50%;"><x-ui-icon name="check-circle" size="24" /></div>
-                            <p class="mb-0" style="color: var(--ss-muted);">No breakdowns recorded in {{ $monthStart->format('F Y') }}.</p>
+                        <div class="db-fill db-empty">
+                            <span class="db-chip"><x-ui-icon name="check-circle" size="22" /></span>
+                            <span>No breakdowns recorded in {{ $monthStart->format('F Y') }}.</span>
                         </div>
                     @endif
                 </div>

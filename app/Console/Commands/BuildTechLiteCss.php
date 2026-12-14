@@ -48,14 +48,15 @@ class BuildTechLiteCss extends Command
         }
 
         $tokens = $this->usedTokens();
-        $css = File::get(public_path('build/' . $styleFile)) . "\n" . File::get(public_path('css/switch-theme.css'));
+        $css = File::get(public_path('build/' . $styleFile)) . "\n" . File::get(public_path('css/switch-theme.css'))
+            . "\n" . File::get(public_path('css/ss-ui.css'));
         $css = preg_replace('#/\*.*?\*/#s', '', $css);
 
         $kept = $this->filterBlock($css, $tokens);
 
         // the phone's own font instead of downloading Roboto from Google
         $system = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
-        $kept .= ":root{--bs-body-font-family:{$system};--bs-font-sans-serif:{$system}}body{font-family:{$system}}";
+        $kept .= ":root{--bs-body-font-family:{$system};--bs-font-sans-serif:{$system};--ui-font:{$system}}body{font-family:{$system}}";
         // the theme draws the breadcrumb separator with the icon font — use a plain character instead
         $kept .= '.breadcrumb-item+.breadcrumb-item::before{font-family:inherit!important;content:"\203A"!important}';
 

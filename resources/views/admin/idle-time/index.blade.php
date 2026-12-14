@@ -1,20 +1,20 @@
 @extends('layouts.vertical', ['subtitle' => 'Idle / Travel Time'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Timesheets', 'subtitle' => 'Idle / Travel Time'])
+    @include('layouts.partials.page-title', ['title' => 'Timesheets', 'subtitle' => 'Idle / Travel Time', 'export' => true])
 
     @php $fmt = fn($m) => \App\Services\IdleTimeCalculator::format((int) $m); @endphp
 
     <style>
         .it-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
-        .it-stat { border-radius: 12px; background: var(--ss-surface-2, #F5F7FA); border: 1px solid var(--ss-border, #e7e9ee); padding: 12px 16px; }
+        .it-stat { border-radius: 12px; background: var(--ss-surface-2, #F5F7FA); border: 1px solid var(--ss-border, var(--ui-border)); padding: 12px 16px; }
         .it-stat .lbl { font-size: 12px; color: var(--ss-text-2, #56606f); font-weight: 600; }
         .it-stat .num { font-size: 22px; font-weight: 800; color: var(--ss-text, #16233b); }
         .it-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
-        .it-table thead th { background: var(--ss-surface-2, #F5F7FA); color: var(--ss-text-2, #56606f); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--ss-border, #e7e9ee); white-space: nowrap; }
-        .it-table tbody td { padding: 11px 12px; border-bottom: 1px solid var(--ss-border, #f0f1f4); vertical-align: top; }
+        .it-table thead th { background: var(--ss-surface-2, #F5F7FA); color: var(--ss-text-2, #56606f); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--ss-border, var(--ui-border)); white-space: nowrap; }
+        .it-table tbody td { padding: 11px 12px; border-bottom: 1px solid var(--ss-border, var(--ui-border)); vertical-align: top; }
         .it-gap { display: inline-block; font-size: 11px; font-weight: 600; background: rgba(224,138,0,0.10); color: #B26D00; border-radius: 6px; padding: 2px 8px; margin: 1px 4px 2px 0; white-space: nowrap; }
-        .it-job { display: inline-block; font-size: 11px; background: var(--ss-surface-2, #F5F7FA); border: 1px solid var(--ss-border, #e7e9ee); border-radius: 6px; padding: 2px 7px; margin: 1px 4px 2px 0; white-space: nowrap; }
+        .it-job { display: inline-block; font-size: 11px; background: var(--ss-surface-2, #F5F7FA); border: 1px solid var(--ss-border, var(--ui-border)); border-radius: 6px; padding: 2px 7px; margin: 1px 4px 2px 0; white-space: nowrap; }
         .it-pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 6px; }
         .it-leave { background: rgba(122,111,208,0.14); color: #7A6FD0; }
         .it-work { background: rgba(46,158,91,0.14); color: #2E9E5B; }

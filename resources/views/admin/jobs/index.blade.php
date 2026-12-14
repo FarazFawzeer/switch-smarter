@@ -1,7 +1,7 @@
-@extends('layouts.vertical', ['subtitle' => 'Job View'])
+@extends('layouts.vertical', ['subtitle' => 'Jobs'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Jobs', 'subtitle' => 'View'])
+    @include('layouts.partials.page-title', ['title' => 'Jobs', 'subtitle' => 'Jobs'])
 
     <div class="card">
         <div class="card-header">
@@ -160,13 +160,13 @@
                             .then(data => {
                                 if (data.success) {
                                     document.getElementById('job-' + jobId).remove();
-                                    Swal.fire('Deleted!', data.message, 'success');
+                                    ssDialog.done(data.message);
                                 } else {
-                                    Swal.fire('Error!', data.message || 'Something went wrong!', 'error');
+                                    ssDialog.alert({ type: 'error', title: 'Could not delete', message: data.message || 'Please try again.' });
                                 }
                             })
                             .catch(error => {
-                                Swal.fire('Error!', 'Something went wrong!', 'error');
+                                ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                             });
                     }
                 });

@@ -81,7 +81,7 @@ class JobController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Job created successfully!',
+            'message' => 'Job created.',
             'job'     => $job,
         ]);
     }
@@ -124,7 +124,7 @@ class JobController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Job updated successfully!',
+            'message' => 'Job updated.',
             'job'     => $job,
         ]);
     }
@@ -135,7 +135,7 @@ class JobController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Job deleted successfully!'
+            'message' => 'Job deleted.'
         ]);
     }
 

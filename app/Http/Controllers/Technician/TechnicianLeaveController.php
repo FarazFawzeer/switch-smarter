@@ -35,7 +35,7 @@ class TechnicianLeaveController extends Controller
             'reason'     => ['required', 'string', 'max:1000'],
         ], [
             'start_date.after_or_equal' => 'Leave can be requested for dates up to 30 days back.',
-            'end_date.after_or_equal'   => 'The end date must be on or after the start date.',
+            'end_date.after_or_equal'   => 'Must be on or after the start date.',
         ]);
 
         if ($validator->fails()) {

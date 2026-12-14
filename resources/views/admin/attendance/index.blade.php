@@ -7,11 +7,11 @@
         .at-card { border: none; border-radius: 12px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
         .at-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
         .at-table thead th {
-            background: #F5F7FA; color: #56606f; font-weight: 600; padding: 10px 12px;
-            border-bottom: 1px solid #e7e9ee; white-space: nowrap;
+            background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 12px;
+            border-bottom: 1px solid var(--ui-border); white-space: nowrap;
         }
-        .at-table tbody td { padding: 10px 12px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
-        .at-table tbody tr:hover { background: #FAFBFD; }
+        .at-table tbody td { padding: 10px 12px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
+        .at-table tbody tr:hover { background: var(--ui-raised); }
         .ot-badge { background: rgba(214,69,69,0.10); color: #D64545; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 5px; }
     </style>
 
@@ -20,7 +20,7 @@
         <div class="col-6 col-md-4">
             <div class="card at-card">
                 <div class="card-body d-flex align-items-center gap-2">
-                    <div style="width:44px; height:44px; border-radius:10px; background:rgba(46,90,172,0.10); color:#2E5AAC; display:flex; align-items:center; justify-content:center; font-size:22px;">
+                    <div style="width:44px; height:44px; border-radius:10px; background:var(--ui-accent-soft); color:var(--ui-accent); display:flex; align-items:center; justify-content:center; font-size:22px;">
                         <iconify-icon icon="solar:calendar-outline"></iconify-icon>
                     </div>
                     <div>

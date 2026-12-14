@@ -22,6 +22,8 @@ use RuntimeException;
  */
 class MaterialRequestController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     private function roleIn(array $roles): bool
     {
         return in_array(Auth::user()->type, $roles, true);
@@ -72,6 +74,31 @@ class MaterialRequestController extends Controller
         }
         if ($request->filled('to')) {
             $query->whereDate('created_at', '<=', $request->input('to'));
+        }
+
+        if ($this->wantsExport($request)) {
+            $q = fn ($v) => $v === null ? '' : (float) $v;
+            return $this->exportListing($query->with(['approver:id,name', 'issuer:id,name'])->latest('id'), 'Material Requests', [
+                'Reference'     => fn ($m) => $m->reference(),
+                'Requested On'  => fn ($m) => $m->created_at?->format('d M Y'),
+                'Requested By'  => 'requester.name',
+                'Project'       => 'contract.project_name',
+                'Unit ID'       => 'unit.identification_no',
+                'Unit No'       => 'unit.unit_number',
+                'Item Code'     => 'item.item_code',
+                'Part'          => 'item.part_name',
+                'Unit'          => 'item.unit',
+                'Qty Requested' => fn ($m) => $q($m->quantity_requested),
+                'Qty Issued'    => fn ($m) => $q($m->quantity_issued),
+                'Unit Cost'     => fn ($m) => $q($m->unit_cost),
+                'Total Cost'    => fn ($m) => $q($m->total_cost),
+                'Status'        => fn ($m) => MaterialRequest::STATUSES[$m->status] ?? ucfirst((string) $m->status),
+                'Approved By'   => 'approver.name',
+                'Approved On'   => fn ($m) => $m->approved_at?->format('d M Y'),
+                'Issued By'     => 'issuer.name',
+                'Issued On'     => fn ($m) => $m->issued_at?->format('d M Y'),
+                'Description'   => 'description',
+            ]);
         }
 
         $requests = $query->latest('id')->paginate(25)->withQueryString();

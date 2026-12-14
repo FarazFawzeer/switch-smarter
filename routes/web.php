@@ -6,7 +6,6 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\TeamController;
 use App\Http\Controllers\Admin\ContractController;
-use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\Admin\SiteController;
@@ -64,11 +63,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'not.technician', 'n
 
     Route::resource('jobs', JobController::class);
 
-    //customer
-    Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
-    Route::get('customers/create', [CustomerController::class, 'create'])->name('customers.create');
-    Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
-    Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
 
     Route::post('routes/quick-create', [RouteController::class, 'quickStore'])->name('routes.quick-store');
     Route::get('routes', [RouteController::class, 'index'])->name('routes.index');

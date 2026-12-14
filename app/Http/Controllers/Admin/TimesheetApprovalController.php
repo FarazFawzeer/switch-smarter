@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Validator;
 
 class TimesheetApprovalController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -40,6 +42,10 @@ class TimesheetApprovalController extends Controller
             $monthFilter = $request->get('month_filter', 'current');
 
             $records = $this->fetchRecords($technicianIds, $statusFilter, $monthFilter, true);
+
+            if ($this->wantsExport($request)) {
+                return $this->exportApproval($records);
+            }
 
             return view('admin.timesheet-approval.index', compact('engineers', 'supervisors', 'technicians', 'records', 'user', 'stage', 'isAdminOverride') + ['adjustableIds' => TimesheetAdjustmentController::adjustableTechnicianIds($user)]);
         }
@@ -77,7 +83,35 @@ class TimesheetApprovalController extends Controller
             $records = collect();
         }
 
+        if ($this->wantsExport($request)) {
+            return $this->exportApproval($records);
+        }
+
         return view('admin.timesheet-approval.index', compact('engineers', 'supervisors', 'technicians', 'records', 'user', 'stage', 'isAdminOverride') + ['adjustableIds' => TimesheetAdjustmentController::adjustableTechnicianIds($user)]);
+    }
+
+    /** Export: one row per technician-day, as listed on the page. */
+    private function exportApproval($records)
+    {
+        $status = ['pending' => 'Awaiting Supervisor', 'supervisor_approved' => 'Awaiting Engineer', 'engineer_approved' => 'Awaiting Manager',
+            'manager_approved' => 'Fully Approved', 'rejected' => 'Rejected'];
+        $sum = fn ($r, $k) => round((float) collect($r->day_jobs)->sum(fn ($j) => $j->hours[$k] ?? 0), 2);
+
+        return $this->exportListing($records, 'Timesheet Approval', [
+            'Date'             => 'work_date',
+            'Employee ID'      => 'technician.employee_id',
+            'Technician'       => 'technician.name',
+            'Shift'            => 'shift.name',
+            'Check-in'         => fn ($r) => $r->check_in_time?->format('h:i A'),
+            'Check-out'        => fn ($r) => $r->check_out_time?->format('h:i A'),
+            'Jobs'             => fn ($r) => collect($r->day_jobs)->count(),
+            'Normal (h)'       => fn ($r) => $sum($r, 'normal'),
+            'OT (h)'           => fn ($r) => $sum($r, 'ot'),
+            'HOT (h)'          => fn ($r) => $sum($r, 'hot'),
+            'Holiday'          => 'holiday',
+            'Status'           => fn ($r) => $status[$r->approval_status] ?? ucfirst((string) $r->approval_status),
+            'Rejection Reason' => 'rejection_reason',
+        ]);
     }
 
     public function approve(Request $request, TechnicianAttendance $attendance)

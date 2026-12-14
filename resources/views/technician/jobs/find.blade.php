@@ -1,32 +1,17 @@
-@extends('layouts.technician', ['subtitle' => 'Find Unit'])
+@extends('layouts.technician', ['subtitle' => 'Find unit', 'back' => route('technician.jobs.index')])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Find Unit', 'subtitle' => 'Search by Unit ID'])
+    <p class="ta-intro">Type the unit ID printed in the lift to jump straight to its job.</p>
 
-    <style>
-        .find-search-box { position: relative; margin-bottom: 16px; }
-        .find-search-box .ui-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #8792a2; width: 22px; height: 22px; }
-        .find-search-box input {
-            padding-left: 44px; height: 56px; font-size: 17px; border-radius: 14px;
-        }
-        .find-result-card {
-            display: block; text-decoration: none; border-left: 4px solid #2E5AAC;
-        }
-        .find-result-card:hover { box-shadow: 0 6px 16px rgba(15,42,67,0.10); }
-        .find-empty-state { text-align: center; padding: 40px 20px; color: #8792a2; }
-    </style>
-
-    <p class="text-muted small mb-3">Type the unit ID printed on the elevator to jump straight to that job.</p>
-
-    <div class="find-search-box">
+    <div class="ta-search">
         <x-ui-icon name="search" />
-        <input type="text" id="findUnitInput" class="form-control" placeholder="Enter unit ID..." autofocus>
+        <input type="search" id="findUnitInput" autocomplete="off" inputmode="search" placeholder="Unit ID" autofocus>
     </div>
 
     <div id="findResultsContainer">
-        <div class="find-empty-state">
-            <x-ui-icon name="search" size="44" style="opacity: 0.35" />
-            <p class="mt-2 mb-0">Start typing to find your job</p>
+        <div class="ta-state">
+            <x-ui-icon name="search" />
+            Start typing to find your job.
         </div>
     </div>
 
@@ -38,9 +23,9 @@
 
         function renderEmptyState(message) {
             resultsContainer.innerHTML = `
-                <div class="find-empty-state">
-                    <x-ui-icon name="search" size="44" style="opacity: 0.35" />
-                    <p class="mt-2 mb-0">${message}</p>
+                <div class="ta-state">
+                    <x-ui-icon name="search" />
+                    ${message}
                 </div>`;
         }
 
@@ -51,26 +36,27 @@
             }
 
             const statusMap = {
-                completed: ['#2E9E5B', 'Completed'],
-                in_progress: ['#17A2B8', 'In Progress'],
-                pending: ['#F0A202', 'Pending'],
+                completed: ['done', 'Done'],
+                in_progress: ['ongoing', 'Ongoing'],
+                on_hold: ['hold', 'Saved'],
+                pending: ['todo', 'To do'],
             };
+            const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-            let html = '';
+            let html = '<div class="ta-list">';
             results.forEach(job => {
-                const [color, label] = statusMap[job.status] || ['#8792a2', job.status];
+                const [cls, label] = statusMap[job.status] || ['hold', job.status];
                 html += `
-                    <a href="${job.url}" class="card mb-2 find-result-card" style="border-left-color:${color};">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div>
-                                <p class="mb-1 fw-bold text-dark">${job.unit_id}</p>
-                                <p class="mb-0 small text-muted">${job.project}</p>
-                            </div>
-                            <span class="badge" style="background:${color}; color:#fff;">${label}</span>
+                    <a href="${esc(job.url)}" class="ta-item">
+                        <span class="ta-tl-icon"><x-ui-icon name="layers" /></span>
+                        <div class="ta-tl-main">
+                            <div class="ta-tl-title">${esc(job.unit_id)}</div>
+                            <div class="ta-tl-sub">${esc(job.project)}</div>
                         </div>
+                        <span class="ta-tag is-${cls}">${esc(label)}</span>
                     </a>`;
             });
-            resultsContainer.innerHTML = html;
+            resultsContainer.innerHTML = html + '</div>';
 
             // If there's exactly one match, jump straight to the job start/complete form automatically
             if (results.length === 1) {

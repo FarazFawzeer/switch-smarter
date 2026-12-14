@@ -43,15 +43,15 @@
             clearTimeout(window.__ssThemeTimer);
             window.__ssThemeTimer = setTimeout(function () { html.classList.remove('ss-theme-switching'); }, 350);
             var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', now === 'dark' ? '#0F1720' : '#ffffff');
+            if (meta) meta.setAttribute('content', now === 'dark' ? '#141415' : '#EEEEEB');
         }).observe(html, { attributes: true, attributeFilter: ['data-bs-theme'] });
     })();
 </script>
 <style>
     /* painted before the main CSS arrives — the page never starts white in dark mode */
-    html { background-color: #F4F6FA; }
-    html[data-bs-theme="dark"] { background-color: #0F1720; color-scheme: dark; }
-    html[data-bs-theme="dark"] body { background-color: #0F1720; color: #E6EDF5; }
+    html { background-color: #EEEEEB; }
+    html[data-bs-theme="dark"] { background-color: #141415; color-scheme: dark; }
+    html[data-bs-theme="dark"] body { background-color: #141415; color: #ECECEE; }
 
     /* smooth fade only while the theme is being switched (never on normal page loads) */
     html.ss-theme-switching,

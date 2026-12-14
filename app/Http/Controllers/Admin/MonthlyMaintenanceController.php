@@ -11,6 +11,8 @@ use Illuminate\Support\Carbon;
 
 class MonthlyMaintenanceController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     public function index(Request $request)
     {
         $month = (int) $request->get('month', now()->month);
@@ -118,6 +120,23 @@ class MonthlyMaintenanceController extends Controller
             'unit'    => $query->orderBy(\App\Models\ElevatorUnit::select('identification_no')->whereColumn('elevator_units.id', 'jobs_records.elevator_unit_id'), $dir),
             default   => $query->orderBy('scheduled_date', $request->get('sort') === 'date' ? $dir : 'asc'),
         };
+        if ($this->wantsExport($request)) {
+            return $this->exportListing($query->orderBy('jobs_records.id'), 'Preventive Maintenance ' . sprintf('%04d-%02d', $year, $month), [
+                'Scheduled Date' => 'scheduled_date',
+                'Project'        => 'contract.project_name',
+                'Location'       => 'contract.location',
+                'Route'          => 'contract.route.route_no',
+                'Unit ID'        => 'unit.identification_no',
+                'Unit No'        => 'unit.unit_number',
+                'Technician(s)'  => fn ($j) => $j->technicianLabel(),
+                'Engineer'       => 'contract.engineer.name',
+                'Status'         => fn ($j) => self::statusLabel($j),
+                'Started'        => fn ($j) => $j->check_in_time?->format('d M Y h:i A'),
+                'Finished'       => fn ($j) => $j->check_out_time?->format('d M Y h:i A'),
+                'Remarks'        => 'description',
+            ]);
+        }
+
         $jobs = $query->orderBy('jobs_records.id')->paginate(30)->withQueryString();
 
         $engineers = User::where('type', 'Engineer')->select('id', 'name')->get();
@@ -133,5 +152,16 @@ class MonthlyMaintenanceController extends Controller
             'jobs', 'summary', 'engineers', 'technicians', 'routes',
             'month', 'year', 'monthOptions', 'yearOptions', 'visitWarnings'
         ));
+    }
+
+    /** Status as the PPM list shows it (a pending visit whose date has passed is overdue). */
+    public static function statusLabel($job): string
+    {
+        if (in_array($job->status, ['pending', 'overdue'], true) && $job->scheduled_date && $job->scheduled_date->lt(today())) {
+            return 'Overdue';
+        }
+
+        return ['pending' => 'Pending', 'in_progress' => 'In Progress', 'on_hold' => 'Saved', 'completed' => 'Completed'][$job->status]
+            ?? ucfirst(str_replace('_', ' ', (string) $job->status));
     }
 }

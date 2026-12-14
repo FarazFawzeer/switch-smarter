@@ -29,7 +29,7 @@
                                 </div>
 
                                 {{-- Display logged user --}}
-                                <img src="{{ user_avatar(Auth::user()?->image_path) }}"
+                                <img src="{{ user_avatar(Auth::user()?->image_path, Auth::user()?->name) }}"
                                     alt="User Avatar" class="rounded-circle mb-3"
                                     style="width:80px;height:80px;object-fit:cover;">
 

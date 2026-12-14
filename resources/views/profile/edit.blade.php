@@ -11,15 +11,11 @@
         </div>
 
         <div class="card-body">
-            {{-- Success message --}}
-            @if (session('success'))
-                <div class="alert alert-success">{{ session('success') }}</div>
-            @endif
 
             {{-- VIEW MODE --}}
             <div id="profileView">
                 <div class="d-flex align-items-center mb-3">
-                    <img src="{{ user_avatar($user->image_path) }}"
+                    <img src="{{ user_avatar($user->image_path, $user->name) }}"
                         alt="Profile Image" class="rounded-circle me-3" style="width:80px;height:80px;object-fit:cover;">
                     <div>
                         <h6 class="mb-1">Name: {{ $user->name }}</h6>
@@ -110,13 +106,5 @@
             });
         });
 
-        const successAlert = document.querySelector('.alert-success');
-        if (successAlert) {
-            setTimeout(() => {
-                successAlert.style.transition = "opacity 0.5s ease";
-                successAlert.style.opacity = "0";
-                setTimeout(() => successAlert.remove(), 500); // remove after fade
-            }, 3000); // 3 seconds
-        }
     </script>
 @endsection

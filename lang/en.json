@@ -1,0 +1,5 @@
+{
+    "The given data was invalid.": "Please check the highlighted fields.",
+    "(and :count more error)": "(+1 more to fix)",
+    "(and :count more errors)": "(+:count more to fix)"
+}

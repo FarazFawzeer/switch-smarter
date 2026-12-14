@@ -76,6 +76,11 @@ body,
 .ss-sidebar .ss-logo .logo-sm { height: 34px; width: 34px; }
 
 .ss-sidebar .scrollbar { height: calc(100% - 78px); }
+/* scrolling the menu never scrolls the page behind it; a slim, visible scrollbar shows there is more */
+.ss-sidebar .simplebar-content-wrapper { overscroll-behavior: contain; }
+.ss-sidebar .simplebar-scrollbar::before { background: rgba(255, 255, 255, 0.45); width: 4px; left: 3px; right: auto; }
+.ss-sidebar .simplebar-track.simplebar-vertical { width: 10px; }
+.ss-sidebar .simplebar-track.simplebar-vertical .simplebar-scrollbar.simplebar-visible::before { opacity: .55; }
 
 .ss-sidebar .navbar-nav { margin: 14px 14px 0; }
 
@@ -394,11 +399,18 @@ html[data-bs-theme="dark"] .swal2-title, html[data-bs-theme="dark"] .swal2-html-
     background: rgba(255, 255, 255, 0.07); box-shadow: none; color: #FFFFFF;
 }
 .ss-sidebar .navbar-nav .nav-item .nav-link.menu-arrow.active .nav-icon { color: #4FD1A5; }
-.ss-sidebar .navbar-nav .nav-item .nav-link.menu-arrow .ss-nav-badge { margin-right: 18px; }
+/* every badge lines up in one column, just left of the arrows (groups, single links and sub links alike) */
+.ss-sidebar .navbar-nav .ss-nav-badge {
+    margin-left: auto; margin-right: 18px; flex-shrink: 0;
+    min-width: 20px; height: 18px; padding: 0 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10.5px !important; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+}
 /* sub menu: a thin guide line, label left, badge right */
 .ss-sidebar .navbar-nav .sub-navbar-nav { padding: 2px 0 6px 0; margin-left: 24px; border-left: 1px solid rgba(255, 255, 255, 0.08); padding-left: 12px; }
 .ss-sidebar .navbar-nav .sub-navbar-nav .sub-nav-item .sub-nav-link { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-.ss-sidebar .navbar-nav .sub-navbar-nav .sub-nav-item .sub-nav-link .badge { font-size: 10px; }
+/* sub link ends 14px further right than its group's badge column — pull its badge back into line */
+.ss-sidebar .navbar-nav .sub-navbar-nav .sub-nav-item .sub-nav-link .ss-nav-badge { margin-right: 22px; }
 .ss-sidebar .navbar-nav .sub-navbar-nav .sub-nav-item .sub-nav-link.active { background: rgba(79, 209, 165, 0.10); }
 
 /* collapsed (icon-only) sidebar: headings become a thin divider */
@@ -426,3 +438,13 @@ html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav .sub-navbar-nav { ma
 .ss-notify-msg.is-unread strong::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ss-primary); margin-left: 6px; vertical-align: 1px; }
 .ss-notify-all { display: block; text-align: center; padding: 9px; font-size: 12px; font-weight: 600; color: var(--ss-primary); border-bottom: 1px solid var(--ss-border); text-decoration: none; }
 .ss-notify-all:hover { background: var(--ss-surface-2); }
+
+
+/* ---------- Export button (page header of every list) ---------- */
+.ss-export-btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 9px;
+    font-size: 13px; font-weight: 600; color: var(--ss-text, #16233B); background: var(--ss-surface, #fff);
+    border: 1px solid var(--ss-border, #E4E7EC); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+.ss-export-btn:hover { color: var(--ss-primary, #2E5AAC); border-color: rgba(46, 90, 172, 0.35); background: rgba(46, 90, 172, 0.04); }
+.ss-export-btn .ui-icon { color: #079455; }

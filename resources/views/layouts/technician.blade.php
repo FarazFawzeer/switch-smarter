@@ -6,6 +6,8 @@
 
     {{-- Rev 9: low-data head — one small stylesheet, no web fonts / icon fonts / CDN scripts --}}
     @include('layouts.partials.tech-head')
+    {{-- technician app design (v4) --}}
+    <link rel="stylesheet" href="{{ asset('css/tech-app.css') }}?v={{ @filemtime(public_path('css/tech-app.css')) }}">
 </head>
 
 <body class="technician-app">

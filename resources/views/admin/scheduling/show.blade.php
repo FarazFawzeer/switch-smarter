@@ -4,8 +4,8 @@
     @include('layouts.partials.page-title', ['title' => 'Scheduling', 'subtitle' => 'PPM Schedule'])
 
     <style>
-        .sh-info-label { font-size: 12px; color: #8792a2; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
-        .sh-info-value { font-size: 14px; color: #16233b; font-weight: 500; }
+        .sh-info-label { font-size: 12px; color: var(--ui-muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
+        .sh-info-value { font-size: 14px; color: var(--ui-text); font-weight: 500; }
         .sh-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
 
         .unit-status-pill { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #fff; }
@@ -13,29 +13,29 @@
 
         .sched-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
         .sched-table thead th {
-            background: #F5F7FA; color: #56606f; font-weight: 600; padding: 10px 12px;
-            border-bottom: 1px solid #e7e9ee; white-space: nowrap;
+            background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 12px;
+            border-bottom: 1px solid var(--ui-border); white-space: nowrap;
         }
-        .sched-table tbody td { padding: 10px 12px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
-        .sched-table tbody tr:hover { background: #FAFBFD; }
+        .sched-table tbody td { padding: 10px 12px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
+        .sched-table tbody tr:hover { background: var(--ui-raised); }
         .sched-table tbody tr.table-active { background: #EAF0FB; }
-        .sched-moved-note { font-size: 11px; color: #8792a2; }
+        .sched-moved-note { font-size: 11px; color: var(--ui-muted); }
 
         /* Row action buttons — fixed-width slots so buttons line up from row to row */
         .act-group { display: inline-flex; align-items: center; gap: 6px; }
         .act-btn {
             display: inline-flex; align-items: center; justify-content: center; gap: 5px;
             height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
-            border: 1px solid #e7e9ee; background: #fff; color: #56606f; text-decoration: none;
+            border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-text-2); text-decoration: none;
             white-space: nowrap; transition: all .15s ease; cursor: pointer;
         }
         .act-btn iconify-icon { font-size: 15px; }
-        .act-btn.primary { color: #2E5AAC; border-color: #cfe0f6; }
-        .act-btn.primary:hover { background: #eaf0fb; border-color: #2E5AAC; color: #2E5AAC; }
+        .act-btn.primary { color: var(--ui-accent); border-color: var(--ui-border-strong); }
+        .act-btn.primary:hover { background: var(--ui-accent-soft); border-color: var(--ui-accent); color: var(--ui-accent); }
         .act-btn.danger { color: #D64545; border-color: #f6d7d7; }
         .act-btn.danger:hover { background: #fdeeee; border-color: #D64545; color: #D64545; }
-        .act-btn.muted:hover { background: #F5F7FA; color: #16233b; }
-        .act-btn.is-active { background: #2E5AAC; border-color: #2E5AAC; color: #fff; }
+        .act-btn.muted:hover { background: var(--ui-raised); color: var(--ui-text); }
+        .act-btn.is-active { background: var(--ui-accent); border-color: var(--ui-accent); color: #fff; }
         .w-visits { width: 78px; }
         .w-unschedule { width: 108px; }
         .w-reschedule { width: 108px; }
@@ -171,7 +171,7 @@
                                 </td>
                                 <td class="text-muted">{{ $summary->unit->unit_type }}{{ $summary->unit->brand ? ' · '.$summary->unit->brand : '' }}</td>
                                 <td>
-                                    <span class="unit-status-pill" style="background:{{ $accentMap[$summary->status] }};">
+                                    <span class="unit-status-pill ui-tint" style="--c: {{ $accentMap[$summary->status] }};">
                                         {{ $labelMap[$summary->status] }}
                                     </span>
                                 </td>
@@ -388,9 +388,9 @@
                 body: JSON.stringify(body || {})
             }).then(r => r.json()).then(data => {
                 if (data.success) {
-                    Swal.fire('Done', data.message, 'success').then(() => location.reload());
+                    ssDialog.done(data.message, 'reload');
                 } else {
-                    Swal.fire('Not changed', data.message || Object.values(data.errors || {}).flat().join('<br>'), 'error');
+                    ssDialog.errors(data.message || Object.values(data.errors || {}).flat(), 'Not changed');
                 }
             });
         }

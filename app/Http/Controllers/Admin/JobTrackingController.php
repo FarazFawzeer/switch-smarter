@@ -12,8 +12,14 @@ use Illuminate\Support\Facades\Response;
 
 class JobTrackingController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     public function index(Request $request)
     {
+        if ($this->wantsExport($request)) {
+            return $this->export($request);
+        }
+
         $jobs = $this->buildFilteredQuery($request)
             ->orderByDesc('check_in_time')
             ->paginate(20)
@@ -121,48 +127,35 @@ class JobTrackingController extends Controller
 
     public function export(Request $request)
     {
-        $jobs = $this->buildFilteredQuery($request)->orderByDesc('check_in_time')->get();
+        $jobs = $this->buildFilteredQuery($request)->orderByDesc('check_in_time')->get()
+            ->each(function ($job) {
+                $job->attendance = $this->matchingAttendance($job);
+                $job->hours = $job->workedHours(optional($job->technician)->shift);
+            });
+        $h = fn ($job, $k) => $job->hours ? round((float) $job->hours[$k], 2) : '';
+        $approved = fn ($at) => $at ? 'Approved' : 'Pending';
 
-        $filename = 'timesheet_' . now()->format('Y-m-d_His') . '.csv';
-
-        $callback = function () use ($jobs) {
-            $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['No', 'Technician', 'Project', 'Location', 'Unit No', 'Unit ID', 'Date Commenced', 'Check-in', 'Check-in Location', 'Check-out', 'Work Shift', 'Work Type', 'Normal Time', 'Overtime', 'HOT (Holiday)', 'Holiday', 'Supervisor Approval', 'Engineer Approval', 'Manager Approval', 'Status']);
-
-            foreach ($jobs as $index => $job) {
-                $attendance = $this->matchingAttendance($job);
-                $hours = $job->workedHours(optional($job->technician)->shift);
-
-                fputcsv($handle, [
-                    $index + 1,
-                    optional($job->technician)->name ?? '—',
-                    optional($job->contract)->project_name ?? '—',
-                    optional($job->contract)->location ?? '—',
-                    optional($job->unit)->unit_number ?? '—',
-                    optional($job->unit)->identification_no ?? '—',
-                    $job->check_in_time?->format('d M Y'),
-                    $job->check_in_time?->format('h:i A'),
-                    $job->check_in_lat && $job->check_in_lng ? $job->check_in_lat . ', ' . $job->check_in_lng : '—',
-                    $job->check_out_time?->format('h:i A') ?? 'Not yet',
-                    optional(optional($attendance)->shift)->name ?? '—',
-                    $this->workTypeLabel($job->job_type),
-                    $hours ? number_format($hours['normal'], 2) . 'h' : '—',
-                    $hours ? number_format($hours['ot'], 2) . 'h' : '—',
-                    $hours ? number_format($hours['hot'], 2) . 'h' : '—',
-                    $hours['holiday'] ?? '',
-                    $attendance?->supervisor_approved_at ? 'Approved' : 'Pending',
-                    $attendance?->engineer_approved_at ? 'Approved' : 'Pending',
-                    $attendance?->manager_approved_at ? 'Approved' : 'Pending',
-                    ucfirst(str_replace('_', ' ', $job->status)),
-                ]);
-            }
-
-            fclose($handle);
-        };
-
-        return Response::stream($callback, 200, [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        return $this->exportListing($jobs, 'Timesheet', [
+            'Technician'          => 'technician.name',
+            'Employee ID'         => 'technician.employee_id',
+            'Project'             => 'contract.project_name',
+            'Location'            => 'contract.location',
+            'Unit No'             => 'unit.unit_number',
+            'Unit ID'             => 'unit.identification_no',
+            'Date Commenced'      => fn ($j) => $j->check_in_time?->format('d M Y'),
+            'Check-in'            => fn ($j) => $j->check_in_time?->format('h:i A'),
+            'Check-in Location'   => fn ($j) => $j->check_in_lat && $j->check_in_lng ? $j->check_in_lat . ', ' . $j->check_in_lng : '',
+            'Check-out'           => fn ($j) => $j->check_out_time?->format('h:i A') ?? 'Not yet',
+            'Work Shift'          => fn ($j) => optional(optional($j->attendance)->shift)->name,
+            'Work Type'           => fn ($j) => $this->workTypeLabel($j->job_type),
+            'Normal (h)'          => fn ($j) => $h($j, 'normal'),
+            'Overtime (h)'        => fn ($j) => $h($j, 'ot'),
+            'HOT – Holiday (h)'   => fn ($j) => $h($j, 'hot'),
+            'Holiday'             => fn ($j) => $j->hours['holiday'] ?? '',
+            'Supervisor Approval' => fn ($j) => $approved($j->attendance?->supervisor_approved_at),
+            'Engineer Approval'   => fn ($j) => $approved($j->attendance?->engineer_approved_at),
+            'Manager Approval'    => fn ($j) => $approved($j->attendance?->manager_approved_at),
+            'Status'              => fn ($j) => ucfirst(str_replace('_', ' ', $j->status)),
         ]);
     }
 

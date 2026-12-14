@@ -43,7 +43,7 @@
                         note: document.getElementById('rcNote').value.trim() || null,
                     }).catch(e => { Swal.showValidationMessage(e.message); return false; });
                 }
-            }).then(r => { if (r.isConfirmed && r.value) Swal.fire('Stock updated', r.value.message, 'success').then(() => location.reload()); });
+            }).then(r => { if (r.isConfirmed && r.value) ssDialog.done(r.value.message, 'reload'); });
         }));
 
         document.querySelectorAll('.adjust-btn').forEach(btn => btn.addEventListener('click', function() {
@@ -66,7 +66,7 @@
                     if (!note) { Swal.showValidationMessage('Please give the reason.'); return false; }
                     return post(d.url, { new_balance, note }).catch(e => { Swal.showValidationMessage(e.message); return false; });
                 }
-            }).then(r => { if (r.isConfirmed && r.value) Swal.fire('Saved', r.value.message, 'success').then(() => location.reload()); });
+            }).then(r => { if (r.isConfirmed && r.value) ssDialog.done(r.value.message, 'reload'); });
         }));
     });
 </script>

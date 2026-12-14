@@ -1,32 +1,49 @@
 @extends('layouts.technician', ['subtitle' => 'Schedule'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Schedule', 'subtitle' => now()->format('F Y')])
-
     @php
-        $typeColorMap = ['ppm' => '#2E9E5B', 'casual_job' => '#9B59B6', 'repair' => '#F0730A', 'breakdown' => '#D64545'];
-        $typeLabelMap = ['ppm' => 'PPM', 'casual_job' => 'Casual Job', 'repair' => 'Repair', 'breakdown' => 'Breakdown'];
+        $typeLabel = ['ppm' => 'PPM', 'casual_job' => 'Casual Job', 'repair' => 'Repair', 'breakdown' => 'Breakdown'];
+        $typeIcon = ['ppm' => 'calendar', 'casual_job' => 'briefcase', 'repair' => 'wrench', 'breakdown' => 'alert'];
+        $statusTag = ['in_progress' => ['ongoing', 'Ongoing'], 'on_hold' => ['hold', 'Saved'], 'completed' => ['done', 'Done']];
+        $todayLabel = now()->format('d M Y');
     @endphp
 
-    @forelse($jobs as $date => $dayJobs)
-        <p class="fw-bold small text-muted mb-2 mt-3">{{ $date }}</p>
-        @foreach($dayJobs as $job)
-            <a href="{{ route('technician.activities.show', $job->id) }}" class="text-decoration-none">
-                <div class="card mb-2" style="border-left: 4px solid {{ $typeColorMap[$job->job_type] ?? '#8792a2' }};">
-                    <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                        <div>
-                            <p class="mb-1 fw-bold text-dark">{{ optional($job->unit)->identification_no ?? '—' }}{{ optional($job->unit)->unit_number ? ' (' . $job->unit->unit_number . ')' : '' }}</p>
-                            <p class="mb-0 small text-muted">{{ $typeLabelMap[$job->job_type] ?? ucfirst($job->job_type) }} · {{ optional($job->contract)->project_name ?? '' }}</p>
+    <p class="ta-intro">Everything planned for you in {{ now()->format('F Y') }}.</p>
+
+    @forelse ($jobs as $date => $dayJobs)
+        @php
+            try { $day = \Illuminate\Support\Carbon::parse($date); } catch (\Throwable $e) { $day = null; }
+            $isToday = $day && $day->isToday();
+        @endphp
+        <div class="ta-group {{ $isToday ? 'is-today' : '' }}">
+            {{ $isToday ? 'Today' : ($day ? $day->format('l, j M') : $date) }}
+            <small>{{ $dayJobs->count() }} {{ $dayJobs->count() === 1 ? 'job' : 'jobs' }}</small>
+        </div>
+        <div class="ta-list">
+            @foreach ($dayJobs as $job)
+                @php [$tagClass, $tagText] = $statusTag[$job->status] ?? [null, null]; @endphp
+                <a href="{{ route('technician.activities.show', $job->id) }}" class="ta-item">
+                    <span class="ta-tl-icon"><x-ui-icon :name="$typeIcon[$job->job_type] ?? 'clipboard'" /></span>
+                    <div class="ta-tl-main">
+                        <div class="ta-tl-title">
+                            {{ optional($job->unit)->identification_no ?? '—' }}
+                            @if (optional($job->unit)->unit_number)<small>· {{ $job->unit->unit_number }}</small>@endif
                         </div>
-                        <span class="small text-muted">{{ $job->scheduled_date->format('h:i A') }}</span>
+                        <div class="ta-tl-sub">{{ $typeLabel[$job->job_type] ?? ucfirst(str_replace('_', ' ', $job->job_type)) }}@if (optional($job->contract)->project_name) · {{ $job->contract->project_name }}@endif</div>
                     </div>
-                </div>
-            </a>
-        @endforeach
+                    @if ($tagClass)
+                        <span class="ta-tag is-{{ $tagClass }}">{{ $tagText }}</span>
+                    @else
+                        <span class="ta-item-chev"><x-ui-icon name="chevron-right" /></span>
+                    @endif
+                </a>
+            @endforeach
+        </div>
     @empty
-        <div class="text-center text-muted py-5">
-            <x-ui-icon name="calendar" size="40" style="opacity: 0.4" />
-            <p class="mt-2 mb-0">No jobs scheduled this month.</p>
+        <div class="ta-empty">
+            <div class="ta-empty-icon"><x-ui-icon name="calendar" /></div>
+            <strong>Nothing planned</strong>
+            <p>No jobs are scheduled for you this month.</p>
         </div>
     @endforelse
 @endsection

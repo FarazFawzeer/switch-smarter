@@ -4,9 +4,6 @@
     @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Item Detail'])
     @include('admin.stores._styles')
 
-    @if (session('success'))
-        <div class="alert alert-success py-2">{{ session('success') }}</div>
-    @endif
 
     @php $out = (float) $item->stock_qty <= 0; @endphp
 
@@ -112,7 +109,7 @@
                                         <td>{{ optional($r->contract)->project_name ?? '—' }}</td>
                                         <td>{{ optional($r->requester)->name ?? '—' }}</td>
                                         <td class="text-end">{{ qty($r->quantity_issued ?? $r->quantity_requested) }}</td>
-                                        <td><span class="st-pill" style="background:{{ $r->statusColor() }};">{{ $r->statusLabel() }}</span></td>
+                                        <td><span class="st-pill ui-tint" style="--c: {{ $r->statusColor() }};">{{ $r->statusLabel() }}</span></td>
                                     </tr>
                                 @empty
                                     <tr><td colspan="5" class="text-center text-muted py-4">No requests yet.</td></tr>
@@ -138,8 +135,8 @@
                     fetch('{{ route('admin.stores.inventory.destroy', $item) }}', {
                         method: 'DELETE', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
                     }).then(res => res.json()).then(data => {
-                        Swal.fire(data.success ? 'Done' : 'Not deleted', data.message, data.success ? 'success' : 'error')
-                            .then(() => { if (data.success) location.href = '{{ route('admin.stores.inventory.index') }}'; });
+                        if (data.success) ssDialog.done(data.message, '{{ route('admin.stores.inventory.index') }}');
+                        else ssDialog.alert({ type: 'error', title: 'Not deleted', message: data.message });
                     });
                 });
             });

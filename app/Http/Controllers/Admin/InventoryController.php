@@ -18,6 +18,8 @@ use RuntimeException;
 /** Store item master, stock receive / adjust, stock history and store analytics. */
 class InventoryController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     /** may change items and stock */
     public const MANAGE_ROLES = ['Storekeeper', 'Super Admin', 'Admin'];
 
@@ -61,6 +63,25 @@ class InventoryController extends Controller
         $sortable = ['item_code', 'part_name', 'stock_qty', 'unit_cost', 'category'];
         $sort = in_array($request->get('sort'), $sortable, true) ? $request->get('sort') : 'part_name';
         $dir = $request->get('dir') === 'desc' ? 'desc' : 'asc';
+        if ($this->wantsExport($request)) {
+            return $this->exportListing($query->orderBy($sort, $dir), 'Inventory', [
+                'Item Code'      => 'item_code',
+                'Part Name'      => 'part_name',
+                'Category'       => 'category',
+                'Brand'          => 'brand',
+                'Part Number'    => 'part_number',
+                'Unit'           => 'unit',
+                'Stock'          => fn ($i) => (float) $i->stock_qty,
+                'Min Stock'      => fn ($i) => (float) $i->min_stock,
+                'Stock Status'   => fn ($i) => $i->stock_qty <= 0 ? 'Out of stock' : ($i->min_stock > 0 && $i->stock_qty <= $i->min_stock ? 'Low' : 'OK'),
+                'Unit Cost'      => fn ($i) => (float) $i->unit_cost,
+                'Stock Value'    => fn ($i) => round((float) $i->stock_qty * (float) $i->unit_cost, 2),
+                'Store Location' => 'store_location',
+                'Active'         => fn ($i) => $i->is_active ? 'Yes' : 'No',
+                'Remarks'        => 'remarks',
+            ]);
+        }
+
         $items = $query->orderBy($sort, $dir)->paginate(30)->withQueryString();
 
         $summary = [
@@ -260,6 +281,24 @@ class InventoryController extends Controller
         $from = now()->startOfMonth()->subMonthsNoOverflow($months - 1);
 
         $issued = StockTransaction::where('type', 'issue')->where('created_at', '>=', $from);
+
+        // Export: every part issued in the chosen period (the figures behind the charts)
+        if ($this->wantsExport($request)) {
+            return $this->exportListing((clone $issued)->with(['item:id,item_code,part_name,unit', 'contract:id,project_name', 'materialRequest:id,mrn_no', 'user:id,name'])->latest('id'),
+                'Parts Issued last ' . $months . ' months', [
+                    'Date'       => fn ($t) => $t->created_at?->format('d M Y'),
+                    'Reference'  => fn ($t) => optional($t->materialRequest)->mrn_no ?: $t->reference,
+                    'Project'    => 'contract.project_name',
+                    'Item Code'  => 'item.item_code',
+                    'Part'       => 'item.part_name',
+                    'Unit'       => 'item.unit',
+                    'Quantity'   => fn ($t) => abs((float) $t->quantity),
+                    'Unit Cost'  => fn ($t) => (float) $t->unit_cost,
+                    'Total Cost' => fn ($t) => round(abs((float) $t->quantity) * (float) $t->unit_cost, 2),
+                    'Issued By'  => 'user.name',
+                    'Note'       => 'note',
+                ]);
+        }
 
         $byMonth = (clone $issued)
             ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, SUM(-quantity * COALESCE(unit_cost, 0)) as cost, SUM(-quantity) as qty")

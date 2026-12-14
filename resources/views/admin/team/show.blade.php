@@ -6,7 +6,7 @@
     <style>
         .tm-show-label {
             font-size: 12px;
-            color: #8792a2;
+            color: var(--ui-muted);
             text-transform: uppercase;
             letter-spacing: 0.03em;
             margin-bottom: 2px;
@@ -14,7 +14,7 @@
 
         .tm-show-value {
             font-size: 14px;
-            color: #16233b;
+            color: var(--ui-text);
             font-weight: 500;
         }
 
@@ -41,7 +41,7 @@
         }
 
         .tm-report-row+.tm-report-row {
-            border-top: 1px solid #f0f1f4;
+            border-top: 1px solid var(--ui-border);
         }
     </style>
 
@@ -60,11 +60,11 @@
             {{-- Identity card --}}
             <div class="card tm-show-card">
                 <div class="card-body text-center">
-                    <img src="{{ user_avatar($team->image_path) }}"
+                    <img src="{{ user_avatar($team->image_path, $team->name) }}"
                         alt="{{ $team->name }}" class="rounded-circle mb-3"
                         style="width: 96px; height: 96px; object-fit: cover;">
                     <h5 class="mb-1 d-flex align-items-center justify-content-center"><x-role-bar :type="$team->type" height="20" />{{ $team->name }}</h5>
-                    <span class="tm-role-pill mb-3" style="background: {{ $roleColor }};">{{ $team->type }}</span>
+                    <span class="tm-role-pill mb-3 ui-tint" style="--c: {{ $roleColor }};">{{ $team->type }}</span>
                     @if ($team->type === 'Technician')
                         <div class="mt-2"><x-work-cats :user="$team" /></div>
                     @endif
@@ -100,7 +100,7 @@
                 <div class="card-body">
                     @if ($team->type === 'Supervisor' && $team->engineer)
                         <div class="d-flex align-items-center gap-2">
-                            <img src="{{ user_avatar($team->engineer->image_path) }}"
+                            <img src="{{ user_avatar($team->engineer->image_path, $team->engineer->name) }}"
                                 class="avatar-sm rounded-circle">
                             <div>
                                 <a href="{{ route('admin.team.show', $team->engineer->id) }}"
@@ -110,7 +110,7 @@
                         </div>
                     @elseif($team->type === 'Technician' && $team->supervisor)
                         <div class="d-flex align-items-center gap-2">
-                            <img src="{{ user_avatar($team->supervisor->image_path) }}"
+                            <img src="{{ user_avatar($team->supervisor->image_path, $team->supervisor->name) }}"
                                 class="avatar-sm rounded-circle">
                             <div>
                                 <a href="{{ route('admin.team.show', $team->supervisor->id) }}"
@@ -163,7 +163,7 @@
                         @forelse($reportees as $supervisor)
                             <div class="tm-report-row justify-content-between">
                                 <div class="d-flex align-items-center gap-2">
-                                    <img src="{{ user_avatar($supervisor->image_path) }}"
+                                    <img src="{{ user_avatar($supervisor->image_path, $supervisor->name) }}"
                                         class="avatar-sm rounded-circle">
                                     <div>
                                         <a href="{{ route('admin.team.show', $supervisor->id) }}"
@@ -186,7 +186,7 @@
                         @forelse($reportees as $technician)
                             <div class="tm-report-row justify-content-between">
                                 <div class="d-flex align-items-center gap-2">
-                                    <img src="{{ user_avatar($technician->image_path) }}"
+                                    <img src="{{ user_avatar($technician->image_path, $technician->name) }}"
                                         class="avatar-sm rounded-circle">
                                     <div>
                                         <a href="{{ route('admin.team.show', $technician->id) }}"

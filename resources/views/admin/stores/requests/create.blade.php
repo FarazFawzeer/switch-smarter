@@ -4,88 +4,83 @@
     @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'New Material Request'])
     @include('admin.stores._styles')
 
-    <div class="row justify-content-center">
-        <div class="col-xl-8">
-            <div class="card st-card">
-                <div class="card-body">
-                    <h5 class="mb-1">Material Request (MRN)</h5>
-                    <p class="text-muted small mb-3">Sent to the Manager / Admin for approval. Once approved, the storekeeper issues the part and the cost is charged to the project.</p>
+    <form method="POST" action="{{ route('admin.stores.requests.store') }}" enctype="multipart/form-data" id="mrForm">
+        @csrf
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <iconify-icon icon="solar:clipboard-add-outline" style="margin-right:6px;"></iconify-icon>
+                    Material Request (MRN)
+                </h5>
+                <p class="card-subtitle">Sent to the Manager / Admin for approval. Once approved, the storekeeper issues the part and the cost is charged to the project.</p>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Project <span class="text-danger">*</span></label>
+                        <select name="contract_id" id="contractSelect" class="form-select" required>
+                            <option value="">Select project…</option>
+                            @foreach ($contracts as $c)
+                                <option value="{{ $c->id }}" {{ old('contract_id') == $c->id ? 'selected' : '' }}>{{ $c->project_name }}{{ $c->location ? ' — ' . $c->location : '' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Unit <span class="text-danger">*</span></label>
+                        <select name="elevator_unit_id" id="unitSelect" class="form-select" required disabled>
+                            <option value="">Choose the project first</option>
+                        </select>
+                        <div class="form-text" id="unitInfo"></div>
+                    </div>
 
-                    @if ($errors->any())
-                        <div class="alert alert-danger py-2">
-                            @foreach ($errors->all() as $error)<div>{{ $error }}</div>@endforeach
-                        </div>
-                    @endif
-
-                    <form method="POST" action="{{ route('admin.stores.requests.store') }}" enctype="multipart/form-data" id="mrForm">
-                        @csrf
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Project <span class="text-danger">*</span></label>
-                                <select name="contract_id" id="contractSelect" class="form-select" required>
-                                    <option value="">Select project…</option>
-                                    @foreach ($contracts as $c)
-                                        <option value="{{ $c->id }}" {{ old('contract_id') == $c->id ? 'selected' : '' }}>{{ $c->project_name }}{{ $c->location ? ' — ' . $c->location : '' }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Unit <span class="text-danger">*</span></label>
-                                <select name="elevator_unit_id" id="unitSelect" class="form-select" required disabled>
-                                    <option value="">Choose the project first</option>
-                                </select>
-                                <div class="form-text" id="unitInfo"></div>
-                            </div>
-
-                            <div class="col-12 mb-3 position-relative">
-                                <label class="form-label">Part / Item <span class="text-danger">*</span></label>
-                                <input type="hidden" name="inventory_item_id" id="itemId" value="{{ old('inventory_item_id', $item?->id) }}">
-                                <div id="pickedBox" class="st-picked d-none">
-                                    <div class="d-flex justify-content-between align-items-start gap-2">
-                                        <div>
-                                            <div class="st-name" id="pickedName"></div>
-                                            <div class="st-sub" id="pickedMeta"></div>
-                                        </div>
-                                        <div class="text-end">
-                                            <div class="fw-bold" id="pickedStock"></div>
-                                            <button type="button" class="btn btn-link btn-sm p-0" id="changePart">Change</button>
-                                        </div>
-                                    </div>
+                    <div class="col-12 mb-3 position-relative">
+                        <label class="form-label">Part / Item <span class="text-danger">*</span></label>
+                        <input type="hidden" name="inventory_item_id" id="itemId" value="{{ old('inventory_item_id', $item?->id) }}">
+                        <div id="pickedBox" class="st-picked d-none">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="st-name" id="pickedName"></div>
+                                    <div class="st-sub" id="pickedMeta"></div>
                                 </div>
-                                <div id="searchBox">
-                                    <input type="search" id="partSearch" class="form-control" placeholder="Search part name, item code, part no or brand…" autocomplete="off">
-                                    <div id="partResults" class="st-part-results d-none"></div>
-                                    <div class="form-text">Only items in the store list can be requested. Stock shown is what is available now.</div>
+                                <div class="text-end">
+                                    <div class="fw-bold" id="pickedStock"></div>
+                                    <button type="button" class="btn btn-link btn-sm p-0" id="changePart">Change</button>
                                 </div>
                             </div>
-
-                            <div class="col-md-4 mb-3">
-                                <label class="form-label">Quantity <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <input type="number" name="quantity_requested" id="qtyInput" class="form-control" min="1" step="1" inputmode="numeric" required value="{{ old('quantity_requested') }}">
-                                    <span class="input-group-text" id="qtyUnit">Nos</span>
-                                </div>
-                                <div class="form-text text-danger d-none" id="qtyWarn"></div>
-                            </div>
-                            <div class="col-md-8 mb-3">
-                                <label class="form-label">Photo <span class="text-muted small">(optional — the damaged part)</span></label>
-                                <input type="file" name="photo" class="form-control" accept="image/*">
-                            </div>
-                            <div class="col-12 mb-3">
-                                <label class="form-label">Description / reason <span class="text-danger">*</span></label>
-                                <textarea name="description" class="form-control" rows="3" maxlength="2000" required placeholder="e.g. Door roller worn out on landing 3, door dragging">{{ old('description') }}</textarea>
-                            </div>
                         </div>
-
-                        <div class="d-flex gap-2 justify-content-end">
-                            <a href="{{ route('admin.stores.requests.index') }}" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary" id="submitBtn">Send for approval</button>
+                        <div id="searchBox">
+                            <input type="search" id="partSearch" class="form-control" placeholder="Search part name, item code, part no or brand…" autocomplete="off">
+                            <div id="partResults" class="st-part-results d-none"></div>
+                            <div class="form-text">Only items in the store list can be requested. Stock shown is what is available now.</div>
                         </div>
-                    </form>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Quantity <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="number" name="quantity_requested" id="qtyInput" class="form-control" min="1" step="1" inputmode="numeric" required value="{{ old('quantity_requested') }}">
+                            <span class="input-group-text" id="qtyUnit">Nos</span>
+                        </div>
+                        <div class="form-text text-danger d-none" id="qtyWarn"></div>
+                    </div>
+                    <div class="col-md-8 mb-3">
+                        <label class="form-label">Photo <span class="text-muted small">(optional — the damaged part)</span></label>
+                        <input type="file" name="photo" class="form-control" accept="image/*">
+                    </div>
+                    <div class="col-12 mb-3">
+                        <label class="form-label">Description / reason <span class="text-danger">*</span></label>
+                        <textarea name="description" class="form-control" rows="3" maxlength="2000" required placeholder="e.g. Door roller worn out on landing 3, door dragging">{{ old('description') }}</textarea>
+                    </div>
                 </div>
+
             </div>
         </div>
-    </div>
+
+        <div class="d-flex justify-content-end gap-2 mb-4">
+            <a href="{{ route('admin.stores.requests.index') }}" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary" id="submitBtn">Send for Approval</button>
+        </div>
+    </form>
 
     @php
         $presetItem = $item ? [
@@ -142,6 +137,7 @@
             function pick(item) {
                 picked = item;
                 itemId.value = item ? item.id : '';
+                if (item && window.ssClearField) ssClearField(search);
                 document.getElementById('pickedBox').classList.toggle('d-none', !item);
                 document.getElementById('searchBox').classList.toggle('d-none', !!item);
                 results.classList.add('d-none');
@@ -183,7 +179,13 @@
             if (preset) pick(preset);
 
             document.getElementById('mrForm').addEventListener('submit', function(e) {
-                if (!itemId.value) { e.preventDefault(); Swal.fire('Choose a part', 'Search and pick the part from the store list.', 'warning'); return; }
+                if (!itemId.value) {
+                    e.preventDefault();
+                    ssMarkField(search, 'Search and pick the part from the store list.');
+                    search.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    search.focus({ preventScroll: true });
+                    return;
+                }
                 document.getElementById('submitBtn').disabled = true;
             });
         });

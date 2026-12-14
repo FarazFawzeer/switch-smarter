@@ -1,13 +1,13 @@
 @extends('layouts.vertical', ['subtitle' => 'Holidays'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Times & Approval', 'subtitle' => 'Holidays'])
+    @include('layouts.partials.page-title', ['title' => 'Times & Approval', 'subtitle' => 'Holidays', 'export' => true])
 
     <style>
         .hd-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
         .hd-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
-        .hd-table thead th { background: #F5F7FA; color: #56606f; font-weight: 600; padding: 10px 14px; border-bottom: 1px solid #e7e9ee; }
-        .hd-table tbody td { padding: 10px 14px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
+        .hd-table thead th { background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--ui-border); }
+        .hd-table tbody td { padding: 10px 14px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
         .hd-weekly { display: inline-block; background: rgba(23,162,184,0.12); color: #138496; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 6px; margin-right: 4px; }
     </style>
 
@@ -102,12 +102,10 @@
                 .then(r => r.json())
                 .then(data => {
                     if (data.success) {
-                        Swal.fire('Added', data.message, 'success').then(() => location.reload());
+                        ssDialog.done(data.message, 'reload');
                     } else {
-                        const div = document.createElement('div');
-                        div.className = 'alert alert-danger py-2';
-                        div.textContent = Object.values(data.errors || {}).flat().join(' ');
-                        msg.replaceChildren(div);
+                        msg.replaceChildren();
+                        ssFormErrors(document.getElementById('holidayForm'), data.errors || { general: [data.message || 'Could not save.'] });
                     }
                 });
         });
@@ -129,7 +127,7 @@
                             headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
                         })
                         .then(r => r.json())
-                        .then(data => Swal.fire('Removed', data.message, 'success').then(() => location.reload()));
+                        .then(data => ssDialog.done(data.message, 'reload'));
                 });
             });
         });

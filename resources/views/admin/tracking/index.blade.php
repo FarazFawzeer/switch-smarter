@@ -13,12 +13,12 @@
         .ts-stat-value {
             font-size: 22px;
             font-weight: 800;
-            color: #16233b;
+            color: var(--ui-text);
         }
 
         .ts-stat-label {
             font-size: 12px;
-            color: #8792a2;
+            color: var(--ui-muted);
         }
 
         .ts-table {
@@ -29,22 +29,22 @@
         }
 
         .ts-table thead th {
-            background: #F5F7FA;
-            color: #56606f;
+            background: var(--ui-raised);
+            color: var(--ui-text-2);
             font-weight: 600;
             padding: 10px 12px;
-            border-bottom: 1px solid #e7e9ee;
+            border-bottom: 1px solid var(--ui-border);
             white-space: nowrap;
         }
 
         .ts-table tbody td {
             padding: 10px 12px;
-            border-bottom: 1px solid #f0f1f4;
+            border-bottom: 1px solid var(--ui-border);
             vertical-align: middle;
         }
 
         .ts-table tbody tr:hover {
-            background: #FAFBFD;
+            background: var(--ui-raised);
         }
 
         .ts-pill {
@@ -76,12 +76,12 @@
             color: #F0A202;
         }
 
-        .ts-project-location { font-size: 11px; color: #8792a2; }
-        .ts-unit-id { font-weight: 700; color: #2E5AAC; }
+        .ts-project-location { font-size: 11px; color: var(--ui-muted); }
+        .ts-unit-id { font-weight: 700; color: var(--ui-accent); }
         .ts-adjusted { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(240,162,2,0.15); color: #B57900; cursor: help; }
 
         .ts-location-link {
-            color: #2E5AAC;
+            color: var(--ui-accent);
             text-decoration: none;
             font-size: 12px;
         }
@@ -136,8 +136,8 @@
             </div>
         </div>
         <div class="col-6 col-md-2 d-flex align-items-center">
-            <a href="{{ route('admin.tracking.export', request()->query()) }}" class="btn btn-primary w-100">
-                <iconify-icon icon="solar:download-outline" style="margin-right:4px;"></iconify-icon> Export
+            <a href="{{ route('admin.tracking.export', request()->query()) }}" class="btn ss-export-btn w-100 justify-content-center">
+                <x-ui-icon name="download" size="15" stroke="2.2" /> Export
             </a>
         </div>
     </div>
@@ -276,14 +276,14 @@
                             </td>
                             <td>{{ optional(optional($attendance)->shift)->name ?? '—' }}</td>
                             <td>
-                                <span class="ts-pill"
-                                    style="background:{{ $workTypeColor }};">{{ $workTypeLabelMap[$job->job_type] ?? ucfirst($job->job_type) }}</span>
+                                <span class="ts-pill ui-tint"
+                                    style="--c: {{ $workTypeColor }};">{{ $workTypeLabelMap[$job->job_type] ?? ucfirst($job->job_type) }}</span>
                             </td>
                             <td>{{ $hours && ! $hours['holiday'] ? number_format($hours['normal'], 2) . 'h' : '—' }}</td>
                             <td>
                                 @if ($hours && $hours['ot'] > 0)
-                                    <span class="ts-pill"
-                                        style="background:#D64545;">{{ number_format($hours['ot'], 2) }}h</span>
+                                    <span class="ts-pill ui-tint"
+                                        style="--c: #D64545;">{{ number_format($hours['ot'], 2) }}h</span>
                                 @elseif ($hours && ! $hours['holiday'])
                                     <span class="text-muted">0h</span>
                                 @else
@@ -292,7 +292,7 @@
                             </td>
                             <td>
                                 @if ($hours && $hours['hot'] > 0)
-                                    <span class="ts-pill" style="background:#17A2B8;"
+                                    <span class="ts-pill ui-tint" style="--c: #17A2B8;"
                                         title="{{ $hours['holiday'] }}">{{ number_format($hours['hot'], 2) }}h</span>
                                     <div class="text-muted" style="font-size:10px;">{{ $hours['holiday'] }}</div>
                                 @else
@@ -323,8 +323,8 @@
                                     {{ $attendance?->manager_approved_at ? 'Approved' : 'Pending' }}
                                 </span>
                             </td>
-                            <td><span class="ts-pill"
-                                    style="background:{{ $statusColor }};">{{ $statusOptions[$job->status] ?? ucfirst(str_replace('_', ' ', $job->status)) }}</span>
+                            <td><span class="ts-pill ui-tint"
+                                    style="--c: {{ $statusColor }};">{{ $statusOptions[$job->status] ?? ucfirst(str_replace('_', ' ', $job->status)) }}</span>
                             </td>
                             <td class="text-center text-nowrap">
                                 <a href="{{ route('admin.tracking.show', $job->id) }}"
@@ -365,7 +365,6 @@
     @include('admin.partials.timesheet-adjust-script')
 
     @if ($chartData)
-        <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
         <script>
             document.addEventListener('DOMContentLoaded', function() {
                 const labels = @json($chartData['labels']);

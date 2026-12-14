@@ -1,7 +1,7 @@
-@extends('layouts.vertical', ['subtitle' => 'Job Edit'])
+@extends('layouts.vertical', ['subtitle' => 'Edit Job'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Jobs', 'subtitle' => 'Edit'])
+    @include('layouts.partials.page-title', ['title' => 'Jobs', 'subtitle' => 'Edit Job'])
 
     <div class="card">
         <div class="card-header">
@@ -108,17 +108,13 @@
                 .then(data => {
                     let messageBox = document.getElementById('message');
                     if (data.success) {
-                        messageBox.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
-                        setTimeout(() => {
-                            window.location.href = "{{ route('admin.jobs.index') }}";
-                        }, 1200);
+                        ssDialog.done(data.message, "{{ route('admin.jobs.index') }}");
                     } else {
-                        let errors = Object.values(data.errors).flat().join('<br>');
-                        messageBox.innerHTML = `<div class="alert alert-danger">${errors}</div>`;
+                        ssFormErrors(messageBox.closest('form') || document.querySelector('.page-content form'), data.errors);
                     }
                 })
                 .catch(error => {
-                    document.getElementById('message').innerHTML = `<div class="alert alert-danger">Error: ${error}</div>`;
+                    ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                 });
         });
     </script>

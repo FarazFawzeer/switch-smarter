@@ -57,7 +57,7 @@ class SiteController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Site created successfully!',
+            'message' => 'Site created.',
             'site'    => $site,
         ]);
     }
@@ -86,7 +86,7 @@ class SiteController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Site updated successfully!',
+            'message' => 'Site updated.',
             'site'    => $site,
         ]);
     }
@@ -97,7 +97,7 @@ class SiteController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Site deleted successfully!'
+            'message' => 'Site deleted.'
         ]);
     }
 

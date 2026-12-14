@@ -18,7 +18,7 @@
     $topUnread = $topUser ? $topUser->unreadNotifications()->count() : 0;
     $topRecent = $topUser ? $topUser->notifications()->latest()->limit(6)->get() : collect();
     $topAlerts = ($topStoreOnly ? 0 : $topShutdown + $topLeave + $topToSchedule) + $topMrPending + $topMrToIssue + $topLowStock + $topUnread;
-    $topAvatar = user_avatar($topUser?->image_path);
+    $topAvatar = user_avatar($topUser?->image_path, $topUser?->name);
 @endphp
 
 <header class="app-topbar ss-topbar">
@@ -33,9 +33,21 @@
 
                 <form class="ss-search d-none {{ $topStoreOnly ? '' : 'd-md-flex' }}" method="GET" action="{{ route('admin.contracts.index') }}" role="search">
                     <x-ui-icon name="search" size="18" />
-                    <input type="search" name="search" placeholder="Search units, projects, job no…" autocomplete="off"
+                    <input type="search" name="search" id="ssTopSearch" placeholder="Search units, projects, job no…" autocomplete="off"
                         value="{{ request()->routeIs('admin.contracts.*') ? request('search') : '' }}">
+                    <kbd class="d-none d-lg-inline">Ctrl K</kbd>
                 </form>
+                <script>
+                    // Ctrl/⌘ + K or "/" jumps to the search box
+                    document.addEventListener('keydown', function (e) {
+                        var box = document.getElementById('ssTopSearch');
+                        if (!box || !box.offsetParent) return;
+                        var typing = /input|textarea|select/i.test((e.target.tagName || '')) || e.target.isContentEditable;
+                        if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
+                            e.preventDefault(); box.focus(); box.select();
+                        }
+                    });
+                </script>
             </div>
 
             <div class="d-flex align-items-center gap-2">
@@ -49,7 +61,7 @@
 
                 {{-- Notifications --}}
                 <div class="dropdown topbar-item">
-                    <button type="button" class="topbar-button position-relative" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+                    <button type="button" class="topbar-button position-relative" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Notifications">
                         <x-ui-icon name="bell" size="20" />
                         @if ($topAlerts > 0)
                             <span class="ss-bell-badge">{{ $topAlerts > 9 ? '9+' : $topAlerts }}</span>
@@ -122,7 +134,7 @@
 
                 {{-- User --}}
                 <div class="dropdown topbar-item">
-                    <a class="ss-user" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
+                    <a class="ss-user" data-bs-toggle="dropdown" data-bs-display="static" href="#" role="button" aria-expanded="false">
                         <img src="{{ $topAvatar }}" alt="" class="ss-user-avatar">
                         <span class="ss-user-meta d-none d-lg-flex">
                             <strong>{{ $topUser?->name }}</strong>

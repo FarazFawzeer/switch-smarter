@@ -92,7 +92,7 @@ class JobCompletionController extends Controller
         $end = Carbon::parse($request->input('check_out_time'));
 
         if ($end->lte($job->check_in_time)) {
-            return response()->json(['success' => false, 'message' => 'The end time must be after the start time (' . $job->check_in_time->format('d M, h:i A') . ').'], 422);
+            return response()->json(['success' => false, 'message' => 'Finish time must be after the start time (' . $job->check_in_time->format('d M, h:i A') . ').'], 422);
         }
         if ($end->isFuture()) {
             return response()->json(['success' => false, 'message' => 'The end time cannot be in the future.'], 422);

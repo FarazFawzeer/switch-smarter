@@ -5,19 +5,19 @@
 
     <style>
         .ct-stat-card { border: none; border-radius: 12px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
-        .ct-view-toggle { border: 1px solid #e7e9ee; border-radius: 8px; overflow: hidden; }
-        .ct-view-toggle a { padding: 6px 14px; font-size: 13px; color: #6b7280; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
-        .ct-view-toggle a.active { background: #2E5AAC; color: #fff; }
+        .ct-view-toggle { border: 1px solid var(--ui-border); border-radius: 8px; overflow: hidden; }
+        .ct-view-toggle a { padding: 6px 14px; font-size: 13px; color: var(--ui-text-2); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+        .ct-view-toggle a.active { background: var(--ui-accent); color: #fff; }
         .ct-list-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
         .ct-list-table thead th {
-            background: #F5F7FA; color: #56606f; font-weight: 600; padding: 10px 12px;
-            border-bottom: 1px solid #e7e9ee; white-space: nowrap;
+            background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 12px;
+            border-bottom: 1px solid var(--ui-border); white-space: nowrap;
         }
         .ct-list-table thead th a { color: inherit; text-decoration: none; }
-        .ct-list-table thead th a:hover { color: #2E5AAC; }
-        .ct-list-table tbody td { padding: 10px 12px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
-        .ct-list-table tbody tr:hover { background: #FAFBFD; }
-        .ct-filter-select { font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid #e7e9ee; background: #fff; max-width: 140px; }
+        .ct-list-table thead th a:hover { color: var(--ui-accent); }
+        .ct-list-table tbody td { padding: 10px 12px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
+        .ct-list-table tbody tr:hover { background: var(--ui-raised); }
+        .ct-filter-select { font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--ui-border); background: var(--ui-surface); max-width: 140px; }
         .ct-status-pill { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #fff; }
     </style>
 
@@ -141,7 +141,7 @@
                             <td>{{ optional($unit->contract)->location ?? '—' }}</td>
                             <td>{{ optional(optional($unit->contract)->route)->route_no ?? '—' }}</td>
                             <td>{{ optional(optional($unit->contract)->engineer)->name ?? '—' }}</td>
-                            <td><span class="ct-status-pill" style="background:{{ $statusColor }};">{{ ucfirst(optional($unit->contract)->status ?? '—') }}</span></td>
+                            <td><span class="ct-status-pill ui-tint" style="--c: {{ $statusColor }};">{{ ucfirst(optional($unit->contract)->status ?? '—') }}</span></td>
                         </tr>
                     @empty
                         <tr>

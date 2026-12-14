@@ -217,10 +217,9 @@
                 .then(data => {
                     const messageBox = document.getElementById('message');
                     if (data.success) {
-                        messageBox.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
-                        setTimeout(() => window.location.href = data.redirect, 1200);
+                        ssDialog.done(data.message, data.redirect);
                     } else {
-                        messageBox.innerHTML = `<div class="alert alert-danger">${Object.values(data.errors).flat().join('<br>')}</div>`;
+                        ssFormErrors(messageBox.closest('form') || document.querySelector('.page-content form'), data.errors);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                 });

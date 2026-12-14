@@ -1,7 +1,7 @@
-@extends('layouts.vertical', ['subtitle' => 'Admin View'])
+@extends('layouts.vertical', ['subtitle' => 'Admin Users'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Admin', 'subtitle' => 'View'])
+    @include('layouts.partials.page-title', ['title' => 'Admin', 'subtitle' => 'Admin Users', 'export' => true])
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
@@ -34,7 +34,7 @@
                             <tr id="user-{{ $user->id }}">
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
-                                        <img src="{{ user_avatar($user->image_path) }}"
+                                        <img src="{{ user_avatar($user->image_path, $user->name) }}"
                                             alt="{{ $user->name }}" class="avatar-sm rounded-circle">
                                         <div>
                                             <h6 class="mb-0">{{ $user->name }}</h6>
@@ -102,14 +102,13 @@
                             .then(data => {
                                 if (data.success) {
                                     document.getElementById('user-' + userId).remove();
-                                    Swal.fire('Deleted!', data.message, 'success');
+                                    ssDialog.done(data.message);
                                 } else {
-                                    Swal.fire('Error!', data.message || 'Something went wrong!',
-                                        'error');
+                                    ssDialog.alert({ type: 'error', title: 'Could not delete', message: data.message || 'Please try again.' });
                                 }
                             })
                             .catch(error => {
-                                Swal.fire('Error!', 'Something went wrong!', 'error');
+                                ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                             });
                     }
                 });

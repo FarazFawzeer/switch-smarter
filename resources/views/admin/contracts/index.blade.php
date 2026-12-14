@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Projects'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Contracts', 'subtitle' => 'Projects'])
+    @include('layouts.partials.page-title', ['title' => 'Contracts', 'subtitle' => 'Projects', 'export' => true])
 
     @php
         $typeColorMap = [
@@ -62,7 +62,7 @@
         .ct-project-title {
             font-size: 16px;
             font-weight: 600;
-            color: #16233b;
+            color: var(--ui-text);
             margin: 0;
         }
 
@@ -71,13 +71,13 @@
             align-items: center;
             gap: 6px;
             font-size: 13px;
-            color: #6b7280;
+            color: var(--ui-text-2);
         }
 
         .ct-progress-track {
             height: 5px;
             border-radius: 4px;
-            background: #eef0f4;
+            background: var(--ui-raised);
             overflow: hidden;
         }
 
@@ -87,7 +87,7 @@
         }
 
         .ct-info-pill {
-            background: #F5F7FA;
+            background: var(--ui-raised);
             border-radius: 8px;
             padding: 6px 10px;
             text-align: center;
@@ -97,13 +97,13 @@
         .ct-info-pill .val {
             font-size: 15px;
             font-weight: 600;
-            color: #16233b;
+            color: var(--ui-text);
             line-height: 1.2;
         }
 
         .ct-info-pill .lbl {
             font-size: 11px;
-            color: #8792a2;
+            color: var(--ui-muted);
             text-transform: uppercase;
             letter-spacing: 0.03em;
         }
@@ -115,13 +115,13 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            border: 1px solid #e7e9ee;
-            color: #6b7280;
+            border: 1px solid var(--ui-border);
+            color: var(--ui-text-2);
             transition: all .15s ease;
         }
 
         .ct-icon-btn:hover {
-            background: #F5F7FA;
+            background: var(--ui-raised);
         }
 
         .ct-icon-btn.danger:hover {
@@ -131,13 +131,13 @@
         }
 
         .ct-icon-btn.primary:hover {
-            background: #eaf0fb;
-            color: #2E5AAC;
-            border-color: #cfe0f6;
+            background: var(--ui-accent-soft);
+            color: var(--ui-accent);
+            border-color: var(--ui-border-strong);
         }
 
         .ct-view-toggle {
-            border: 1px solid #e7e9ee;
+            border: 1px solid var(--ui-border);
             border-radius: 8px;
             overflow: hidden;
         }
@@ -145,7 +145,7 @@
         .ct-view-toggle a {
             padding: 6px 14px;
             font-size: 13px;
-            color: #6b7280;
+            color: var(--ui-text-2);
             text-decoration: none;
             display: inline-flex;
             align-items: center;
@@ -153,7 +153,7 @@
         }
 
         .ct-view-toggle a.active {
-            background: #2E5AAC;
+            background: var(--ui-accent);
             color: #fff;
         }
 
@@ -165,11 +165,11 @@
         }
 
         .ct-list-table thead th {
-            background: #F5F7FA;
-            color: #56606f;
+            background: var(--ui-raised);
+            color: var(--ui-text-2);
             font-weight: 600;
             padding: 10px 12px;
-            border-bottom: 1px solid #e7e9ee;
+            border-bottom: 1px solid var(--ui-border);
             white-space: nowrap;
         }
 
@@ -179,18 +179,18 @@
         }
 
         .ct-list-table thead th a:hover {
-            color: #2E5AAC;
+            color: var(--ui-accent);
         }
 
         .ct-list-table tbody td {
             padding: 10px 12px;
-            border-bottom: 1px solid #f0f1f4;
+            border-bottom: 1px solid var(--ui-border);
             vertical-align: middle;
             white-space: nowrap; /* full text on one line — the table scrolls sideways instead of squeezing */
         }
 
         .ct-list-table tbody tr:hover {
-            background: #FAFBFD;
+            background: var(--ui-raised);
         }
 
         .ct-status-pill {
@@ -208,8 +208,8 @@
             font-size: 12px;
             padding: 3px 6px;
             border-radius: 6px;
-            border: 1px solid #e7e9ee;
-            background: #fff;
+            border: 1px solid var(--ui-border);
+            background: var(--ui-surface);
             max-width: 140px;
         }
 
@@ -242,20 +242,20 @@
         }
 
         .ct-toolbar-actions .btn-outline-primary {
-            border: 1px solid #cfe0f6;
-            color: #2E5AAC;
-            background: #fff;
+            border: 1px solid var(--ui-border-strong);
+            color: var(--ui-accent);
+            background: var(--ui-surface);
         }
 
         .ct-toolbar-actions .btn-outline-primary:hover {
-            background: #eaf0fb;
-            border-color: #2E5AAC;
-            color: #2E5AAC;
+            background: var(--ui-accent-soft);
+            border-color: var(--ui-accent);
+            color: var(--ui-accent);
         }
 
         .ct-toolbar-actions .btn-primary {
-            background: #2E5AAC;
-            border: 1px solid #2E5AAC;
+            background: var(--ui-accent);
+            border: 1px solid var(--ui-accent);
         }
 
         .ct-toolbar-actions .btn-primary:hover {
@@ -268,7 +268,7 @@
             align-items: center;
             gap: 10px;
             background: #EAF0FB;
-            border: 1px solid #cfe0f6;
+            border: 1px solid var(--ui-border-strong);
             border-radius: 10px;
             padding: 8px 14px;
             margin-bottom: 10px;
@@ -297,7 +297,7 @@
             <div class="col-6 col-md-3">
                 <div class="card ct-stat-card">
                     <div class="card-body d-flex align-items-center gap-2">
-                        <div class="ct-stat-icon" style="background: rgba(46,90,172,0.10); color: #2E5AAC;">
+                        <div class="ct-stat-icon" style="background: var(--ui-accent-soft); color: var(--ui-accent);">
                             <iconify-icon icon="solar:buildings-outline"></iconify-icon>
                         </div>
                         <div>
@@ -500,8 +500,8 @@
                                 <td>
                                     @if ($unit->project_type)
                                         @php $tColor = typeColor($unit->project_type, $typeColorMap); @endphp
-                                        <span class="ct-status-pill"
-                                            style="background: {{ $tColor }};">{{ $unit->project_type }}</span>
+                                        <span class="ct-status-pill ui-tint"
+                                            style="--c: {{ $tColor }};">{{ $unit->project_type }}</span>
                                     @else
                                         <span class="text-muted">—</span>
                                     @endif
@@ -514,8 +514,8 @@
                                 <td>{{ $unit->technician_name ?? '—' }}</td>
                                 <td>{{ \Carbon\Carbon::parse($unit->contract_start_date)->format('d M Y') }}</td>
                                 <td>{{ \Carbon\Carbon::parse($unit->contract_end_date)->format('d M Y') }}</td>
-                                <td><span class="ct-status-pill"
-                                        style="background:{{ $statusColor }};">{{ ucfirst($unit->contract_status) }}</span>
+                                <td><span class="ct-status-pill ui-tint"
+                                        style="--c: {{ $statusColor }};">{{ ucfirst($unit->contract_status) }}</span>
                                 </td>
                                 <td>{{ $unit->unit_type }}</td>
                                 <td>{{ $unit->elevator_type ?? '—' }}</td>
@@ -764,10 +764,12 @@
             const rowErrorsBox = document.getElementById('masterListRowErrors');
             const btn = this;
 
-            if (!form.querySelector('input[type="file"]').files.length) {
-                msgBox.innerHTML = '<div class="alert alert-danger">Please choose a file.</div>';
+            const fileInput = form.querySelector('input[type="file"]');
+            if (!fileInput.files.length) {
+                ssMarkField(fileInput, 'Choose the Excel file to upload.');
                 return;
             }
+            ssClearField(fileInput);
 
             btn.disabled = true;
             btn.innerText = 'Uploading...';
@@ -787,22 +789,23 @@
                     btn.innerText = 'Upload';
 
                     if (data.success) {
-                        msgBox.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
                         if (data.row_errors && data.row_errors.length) {
-                            rowErrorsBox.innerHTML = '<strong>Skipped rows:</strong><br>' + data.row_errors
-                                .join('<br>');
+                            // uploaded, but some rows were skipped: list them before reloading
+                            ssDialog.open({ type: 'warning', title: 'Uploaded — some rows were skipped', message: data.message,
+                                list: data.row_errors, confirmText: 'OK' }).then(() => window.location.reload());
+                        } else {
+                            ssDialog.done(data.message, 'reload');
                         }
-                        setTimeout(() => window.location.reload(), 1200);
                     } else {
-                        const errors = data.errors?.master_list_file || Object.values(data.errors || {}).flat();
-                        msgBox.innerHTML = `<div class="alert alert-danger">Upload failed.</div>`;
-                        rowErrorsBox.innerHTML = Array.isArray(errors) ? errors.join('<br>') : String(errors);
+                        // a problem with the file itself goes under the file field; anything else in a pop-up
+                        if (data.errors?.master_list_file) ssMarkField(fileInput, data.errors.master_list_file[0]);
+                        else ssDialog.errors(Object.values(data.errors || {}).flat().concat(data.errors ? [] : [data.message || 'Upload failed.']), 'Upload failed');
                     }
                 })
                 .catch(error => {
                     btn.disabled = false;
                     btn.innerText = 'Upload';
-                    msgBox.innerHTML = `<div class="alert alert-danger">Error: ${error}</div>`;
+                    ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                 });
         });
     </script>
@@ -833,7 +836,7 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        Swal.fire('Deleted!', data.message, 'success').then(() => location.reload());
+                        ssDialog.done(data.message, 'reload');
                         return;
                     }
                     if (!data.can_force) {
@@ -937,10 +940,10 @@
                             const skipped = (data.skipped || []).length
                                 ? '<br><br><small>Skipped:<br>' + data.skipped.map(s => s.replace(/</g, '&lt;')).join('<br>') + '</small>'
                                 : '';
-                            Swal.fire({ title: 'Done', html: data.message + skipped, icon: 'success' })
-                                .then(() => location.reload());
+                            if (skipped) ssDialog.open({ type: 'warning', title: 'Done — some were skipped', html: data.message + skipped, confirmText: 'OK' }).then(() => location.reload());
+                            else ssDialog.done(data.message, 'reload');
                         } else {
-                            Swal.fire('Error!', Object.values(data.errors || {}).flat().join('<br>') || 'Delete failed.', 'error');
+                            ssDialog.errors(Object.values(data.errors || {}).flat().length ? Object.values(data.errors).flat() : 'Delete failed.', 'Could not delete');
                         }
                     });
             });
@@ -971,7 +974,7 @@
                     routesBody.innerHTML = data.routes.map(route => `
                         <tr>
                             <td class="fw-semibold">${escapeHtml(route.route_no)}</td>
-                            <td>${escapeHtml(route.description) || '<span class="text-muted">—</span>'}</td>
+                            <td class="ss-wrap">${escapeHtml(route.description) || '<span class="text-muted">—</span>'}</td>
                             <td class="small">${escapeHtml(route.people) || '<span class="text-muted">—</span>'}</td>
                             <td class="text-center" title="${escapeHtml(route.projects)}">
                                 ${route.contracts_count}
@@ -985,10 +988,10 @@
                         </tr>`).join('');
 
                     routesBody.querySelectorAll('.delete-route').forEach(btn => {
-                        btn.addEventListener('click', function() {
+                        btn.addEventListener('click', async function() {
                             const empty = parseInt(this.dataset.empty || '0');
-                            const note = empty > 0 ? `\n\nIts ${empty} empty project(s) (no units, no jobs) will be deleted too.` : '';
-                            if (!confirm(`Delete route ${this.dataset.name}?${note}`)) return;
+                            const note = empty > 0 ? `Its ${empty} empty project(s) (no units, no jobs) will be deleted too.` : 'This cannot be undone.';
+                            if (!await ssDialog.confirm({ title: `Delete route ${this.dataset.name}?`, message: note, confirmText: 'Delete route', danger: true })) return;
                             fetch("{{ url('admin/routes') }}/" + this.dataset.id, {
                                     method: 'DELETE',
                                     headers: { 'X-CSRF-TOKEN': "{{ csrf_token() }}", 'Accept': 'application/json' }
@@ -996,7 +999,9 @@
                                 .then(r => r.json())
                                 .then(res => {
                                     routesChanged = routesChanged || res.success;
-                                    routesMessage.innerHTML = `<div class="alert alert-${res.success ? 'success' : 'danger'} py-2">${escapeHtml(res.message)}</div>`;
+                                    routesMessage.innerHTML = '';
+                                    if (res.success) ssDialog.toast(res.message);
+                                    else ssDialog.alert({ type: 'error', title: 'Could not delete', message: res.message });
                                     loadRoutes();
                                 });
                         });

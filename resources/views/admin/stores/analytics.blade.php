@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Store Analytics'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Analytics'])
+    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Analytics', 'export' => true])
     @include('admin.stores._styles')
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -13,13 +13,13 @@
         <a href="{{ route('admin.stores.inventory.index') }}" class="btn btn-outline-secondary btn-sm"><x-ui-icon name="package" size="15" /> Inventory</a>
     </div>
 
-    <div class="row g-2 mb-3">
-        <div class="col-6 col-xl-2"><div class="st-stat" style="--c:#2E9E5B;"><div class="ic"><x-ui-icon name="package" size="20" /></div><div><div class="lbl">Stock value now</div><div class="num" style="font-size:17px;">{{ money($summary['value']) }}</div></div></div></div>
-        <div class="col-6 col-xl-2"><div class="st-stat" style="--c:#D64545;"><div class="ic"><x-ui-icon name="shopping-cart" size="20" /></div><div><div class="lbl">Issued ({{ $months }} mo)</div><div class="num" style="font-size:17px;">{{ money($summary['issued']) }}</div></div></div></div>
-        <div class="col-4 col-xl-2"><div class="st-stat" style="--c:#2E6BD8;"><div class="ic"><x-ui-icon name="file-text" size="20" /></div><div><div class="lbl">Requests</div><div class="num">{{ $summary['requests'] }}</div></div></div></div>
-        <div class="col-4 col-xl-2"><a class="st-stat" href="{{ route('admin.stores.requests.index', ['status' => 'pending']) }}" style="--c:#E08A00;"><div class="ic"><x-ui-icon name="clock" size="20" /></div><div><div class="lbl">Awaiting approval</div><div class="num">{{ $summary['pending'] }}</div></div></a></div>
-        <div class="col-4 col-xl-2"><a class="st-stat" href="{{ route('admin.stores.requests.index', ['status' => 'approved']) }}" style="--c:#7A6FD0;"><div class="ic"><x-ui-icon name="package" size="20" /></div><div><div class="lbl">To issue</div><div class="num">{{ $summary['to_issue'] }}</div></div></a></div>
-        <div class="col-12 col-xl-2"><a class="st-stat" href="{{ route('admin.stores.inventory.index', ['stock' => 'low']) }}" style="--c:#E08A00;"><div class="ic"><x-ui-icon name="alert" size="20" /></div><div><div class="lbl">Low stock items</div><div class="num">{{ $summary['low'] }}</div></div></a></div>
+    <div class="row g-3 mb-3 ss-stats-6">
+        <div class="col-6 col-md-4"><div class="st-stat" style="--c:#2E9E5B;"><div class="ic"><x-ui-icon name="package" size="20" /></div><div><div class="lbl">Stock value now</div><div class="num money">{{ money($summary['value']) }}</div></div></div></div>
+        <div class="col-6 col-md-4"><div class="st-stat" style="--c:#D64545;"><div class="ic"><x-ui-icon name="shopping-cart" size="20" /></div><div><div class="lbl">Issued ({{ $months }} mo)</div><div class="num money">{{ money($summary['issued']) }}</div></div></div></div>
+        <div class="col-6 col-md-4"><div class="st-stat" style="--c:#2E6BD8;"><div class="ic"><x-ui-icon name="file-text" size="20" /></div><div><div class="lbl">Requests</div><div class="num">{{ $summary['requests'] }}</div></div></div></div>
+        <div class="col-6 col-md-4"><a class="st-stat" href="{{ route('admin.stores.requests.index', ['status' => 'pending']) }}" style="--c:#E08A00;"><div class="ic"><x-ui-icon name="clock" size="20" /></div><div><div class="lbl">Awaiting approval</div><div class="num">{{ $summary['pending'] }}</div></div></a></div>
+        <div class="col-6 col-md-4"><a class="st-stat" href="{{ route('admin.stores.requests.index', ['status' => 'approved']) }}" style="--c:#7A6FD0;"><div class="ic"><x-ui-icon name="package" size="20" /></div><div><div class="lbl">To issue</div><div class="num">{{ $summary['to_issue'] }}</div></div></a></div>
+        <div class="col-6 col-md-4"><a class="st-stat" href="{{ route('admin.stores.inventory.index', ['stock' => 'low']) }}" style="--c:#E08A00;"><div class="ic"><x-ui-icon name="alert" size="20" /></div><div><div class="lbl">Low stock items</div><div class="num">{{ $summary['low'] }}</div></div></a></div>
     </div>
 
     <div class="row g-3">
@@ -43,7 +43,7 @@
                                 <span class="st-name text-truncate" style="max-width: 65%;">{{ $projectNames[$row->contract_id] ?? 'Project #' . $row->contract_id }}</span>
                                 <span class="fw-bold">{{ money($row->cost) }}</span>
                             </div>
-                            <div class="progress" style="height: 6px;"><div class="progress-bar" style="width: {{ round((float) $row->cost / $maxProject * 100) }}%; background:#2E6BD8;"></div></div>
+                            <div class="progress" style="height: 6px;"><div class="progress-bar" style="width: {{ round((float) $row->cost / $maxProject * 100) }}%; background:var(--ui-accent);"></div></div>
                             <div class="st-sub">{{ $row->requests }} request(s)</div>
                         </div>
                     @empty
@@ -123,7 +123,6 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const trend = @json($trend);
@@ -137,7 +136,7 @@
                 series: [{ name: 'Issued (QAR)', data: trend.map(t => t.cost) }],
                 xaxis: { categories: trend.map(t => t.label) },
                 yaxis: { labels: { formatter: v => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v.toFixed(0) } },
-                colors: ['#2E6BD8'],
+                colors: ['#E8601C'],
                 plotOptions: { bar: { borderRadius: 4, columnWidth: '45%' } },
                 dataLabels: { enabled: false },
                 tooltip: { y: { formatter: v => 'QAR ' + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2 }) } },

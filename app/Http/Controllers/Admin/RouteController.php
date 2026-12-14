@@ -122,7 +122,7 @@ class RouteController extends Controller implements \Illuminate\Routing\Controll
 
         return response()->json([
             'success' => true,
-            'message' => 'Route created successfully!',
+            'message' => 'Route created.',
             'route'   => [
                 'id'            => $route->id,
                 'route_no'      => $route->route_no,

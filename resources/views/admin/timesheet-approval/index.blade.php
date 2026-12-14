@@ -1,14 +1,14 @@
 @extends('layouts.vertical', ['subtitle' => 'Timesheet Approval'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Timesheets', 'subtitle' => 'Approval'])
+    @include('layouts.partials.page-title', ['title' => 'Timesheets', 'subtitle' => 'Approval', 'export' => true])
 
     <style>
         .ap-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
         .ap-chain { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
-        .ap-chain-step { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; background: #F5F7FA; color: #8792a2; }
-        .ap-chain-step.active { background: #2E5AAC; color: #fff; }
-        .ap-chain-arrow { color: #c3c9d1; }
+        .ap-chain-step { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; background: var(--ui-raised); color: var(--ui-muted); }
+        .ap-chain-step.active { background: var(--ui-accent); color: #fff; }
+        .ap-chain-arrow { color: var(--ui-faint); }
 
         .ap-admin-banner {
             background: #FFF8E6; border: 1px solid #F0D68A; border-radius: 10px; padding: 10px 16px;
@@ -17,23 +17,28 @@
 
         .ap-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
         .ap-table thead th {
-            background: #F5F7FA; color: #56606f; font-weight: 700; padding: 10px 14px;
-            border-bottom: 1px solid #e7e9ee; white-space: nowrap; text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em;
+            background: var(--ui-raised); color: var(--ui-text-2); font-weight: 700; padding: 10px 14px;
+            border-bottom: 1px solid var(--ui-border); white-space: nowrap; text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em;
         }
-        .ap-table tbody td { padding: 10px 14px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
-        .ap-table tbody tr:hover { background: #FAFBFD; }
+        .ap-table tbody td { padding: 10px 14px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
+        .ap-table tbody tr:hover { background: var(--ui-raised); }
 
-        .ap-pill { display: inline-block; padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; min-width: 100px; text-align: center; }
-        .ap-shift-morning { background: #2E5AAC; }
-        .ap-shift-evening { background: #9B59B6; }
-        .ap-shift-night { background: #1a1f36; }
-        .ap-shift-default { background: #8792a2; }
+        /* soft tinted pills, same as every other status badge in the system */
+        .ap-pill { display: inline-block; padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; min-width: 100px; text-align: center;
+            background: color-mix(in srgb, var(--c) 10%, transparent); color: color-mix(in srgb, var(--c) 86%, var(--ui-text));
+            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, transparent); }
+        html[data-bs-theme="dark"] .ap-pill { background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in srgb, var(--c) 52%, #fff);
+            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent); }
+        .ap-shift-morning { --c: #2E5AAC; }
+        .ap-shift-evening { --c: #9B59B6; }
+        .ap-shift-night { --c: #5B6478; }
+        .ap-shift-default { --c: #8792a2; }
 
-        .ap-status-pending { background: #F0A202; }
-        .ap-status-supervisor_approved { background: #17A2B8; }
-        .ap-status-engineer_approved { background: #2E5AAC; }
-        .ap-status-manager_approved { background: #2E9E5B; }
-        .ap-status-rejected { background: #D64545; }
+        .ap-status-pending { --c: #E08A00; }
+        .ap-status-supervisor_approved { --c: #17A2B8; }
+        .ap-status-engineer_approved { --c: #2E5AAC; }
+        .ap-status-manager_approved { --c: #2E9E5B; }
+        .ap-status-rejected { --c: #D64545; }
 
         .ap-ot-pill { background: rgba(214,69,69,0.10); color: #D64545; font-weight: 700; font-size: 11px; padding: 3px 10px; border-radius: 6px; }
         .ap-hot-pill { background: rgba(23,162,184,0.12); color: #138496; font-weight: 700; font-size: 11px; padding: 3px 10px; border-radius: 6px; white-space: nowrap; }
@@ -41,21 +46,38 @@
         .ap-employee-cell { display: flex; align-items: center; gap: 10px; }
         .ap-employee-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
         .ap-employee-toggle { cursor: pointer; }
-        .ap-employee-toggle:hover .fw-semibold { color: #2E5AAC; text-decoration: underline; }
-        .ap-chevron { transition: transform .15s ease; color: #8792a2; }
+        .ap-employee-toggle:hover .fw-semibold { color: var(--ui-accent); text-decoration: underline; }
+        .ap-chevron { transition: transform .15s ease; color: var(--ui-muted); }
         .ap-row-open .ap-chevron { transform: rotate(90deg); }
-        .ap-detail-row > td { background: #FAFBFD; padding: 0 14px 14px 56px !important; }
+        .ap-detail-row > td { background: var(--ui-raised); padding: 0 14px 14px 56px !important; }
         .ap-detail-table { width: 100%; font-size: 12px; border-collapse: collapse; }
-        .ap-detail-table th { color: #8792a2; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid #e7e9ee; white-space: nowrap; }
-        .ap-detail-table td { padding: 7px 10px; border-bottom: 1px solid #f0f1f4; }
+        .ap-detail-table th { color: var(--ui-muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
+        .ap-detail-table td { padding: 7px 10px; border-bottom: 1px solid var(--ui-border); }
         .ap-bulk-bar { display: flex; align-items: center; gap: 10px; }
+        .ap-bulk-bar .btn { white-space: nowrap; }
+        .ap-admin-banner > iconify-icon { flex: none; margin-top: 1px; }
+
+        /* phones: the chain as an even 3-step bar, the card header on two tidy rows */
+        @media (max-width: 575.98px) {
+            .ap-admin-banner { align-items: flex-start; font-size: 12.5px; line-height: 1.5; }
+            .ap-chain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px;
+                background: var(--ui-raised); }
+            .ap-chain-arrow { display: none; }
+            .ap-chain-step { justify-content: center; padding: 8px 4px; border-radius: 10px; background: transparent; font-size: 12px;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+            .ap-chain-step iconify-icon { display: none; }
+            .ap-card .card-header { flex-wrap: wrap; gap: 10px; }
+            .ap-card .card-header .card-title { flex: 1 1 100%; }
+            .ap-card .ap-scope { display: block; margin-top: 2px; }
+            .ap-bulk-bar { flex: 1 1 100%; justify-content: space-between; }
+        }
     </style>
 
     {{-- Admin testing banner --}}
     @if($isAdminOverride)
         <div class="ap-admin-banner">
             <iconify-icon icon="solar:shield-user-outline" style="font-size:16px;"></iconify-icon>
-            You're viewing this as <strong>{{ $user->type }}</strong> — the final approval authority in this system (no separate Manager role exists). Use "View as" below to test each stage of the chain.
+            <span>You're viewing this as <strong>{{ $user->type }}</strong> — the final approval authority in this system (no separate Manager role exists). Use "View as" below to test each stage of the chain.</span>
         </div>
     @endif
 
@@ -160,14 +182,14 @@
                 <iconify-icon icon="solar:calendar-mark-outline" style="margin-right:6px;"></iconify-icon>
                 Daily Timesheet
                 @if(!request('technician_id'))
-                    <span class="text-muted small fw-normal">— all technicians in view</span>
+                    <span class="text-muted small fw-normal ap-scope">— all technicians in view</span>
                 @endif
             </h6>
             <div class="ap-bulk-bar">
-                <span class="text-muted small">{{ $records->count() }} record(s)</span>
+                <span class="text-muted small text-nowrap">{{ $records->count() }} {{ \Illuminate\Support\Str::plural('record', $records->count()) }}</span>
                 <button type="button" id="bulkApproveBtn" class="btn btn-sm btn-success" disabled>
                     <iconify-icon icon="solar:check-circle-outline"></iconify-icon>
-                    Approve selected (<span id="selectedCount">0</span>)
+                    <span>Approve selected (<span id="selectedCount">0</span>)</span>
                 </button>
             </div>
         </div>
@@ -232,7 +254,7 @@
                                 <div class="ap-employee-cell ap-employee-toggle" data-target="ap-detail-{{ $record->id }}"
                                     title="Show every unit worked on this day">
                                     <iconify-icon icon="solar:alt-arrow-right-outline" class="ap-chevron"></iconify-icon>
-                                    <img src="{{ user_avatar(optional($record->technician)->image_path) }}"
+                                    <img src="{{ user_avatar(optional($record->technician)->image_path, optional($record->technician)->name) }}"
                                         class="ap-employee-avatar" alt="">
                                     <div>
                                         <div class="fw-semibold">{{ optional($record->technician)->name ?? '—' }}</div>
@@ -430,8 +452,8 @@
                     })
                     .then(response => response.json())
                     .then(data => {
-                        Swal.fire(data.success ? 'Approved!' : 'Nothing approved', data.message, data.success ? 'success' : 'warning')
-                            .then(() => location.reload());
+                        if (data.success) ssDialog.done(data.message, 'reload');
+                        else ssDialog.alert({ type: 'warning', title: 'Nothing approved', message: data.message }).then(() => location.reload());
                     });
             });
         });
@@ -459,9 +481,9 @@
                             .then(response => response.json())
                             .then(data => {
                                 if (data.success) {
-                                    Swal.fire('Approved!', data.message, 'success').then(() => location.reload());
+                                    ssDialog.done(data.message, 'reload');
                                 } else {
-                                    Swal.fire('Error!', data.message, 'error');
+                                    ssDialog.alert({ type: 'error', title: 'Not changed', message: data.message || 'Please try again.' });
                                 }
                             });
                     }
@@ -498,9 +520,9 @@
                             .then(response => response.json())
                             .then(data => {
                                 if (data.success) {
-                                    Swal.fire('Rejected', data.message, 'success').then(() => location.reload());
+                                    ssDialog.done(data.message, 'reload');
                                 } else {
-                                    Swal.fire('Error!', data.message, 'error');
+                                    ssDialog.alert({ type: 'error', title: 'Not changed', message: data.message || 'Please try again.' });
                                 }
                             });
                     }

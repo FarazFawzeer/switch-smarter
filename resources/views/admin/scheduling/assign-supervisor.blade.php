@@ -51,15 +51,13 @@
                 .then(data => {
                     let messageBox = document.getElementById('message');
                     if (data.success) {
-                        messageBox.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
-                        setTimeout(() => { window.location.href = data.redirect; }, 1000);
+                        ssDialog.done(data.message, data.redirect);
                     } else {
-                        let errors = Object.values(data.errors).flat().join('<br>');
-                        messageBox.innerHTML = `<div class="alert alert-danger">${errors}</div>`;
+                        ssFormErrors(messageBox.closest('form') || document.querySelector('.page-content form'), data.errors);
                     }
                 })
                 .catch(error => {
-                    document.getElementById('message').innerHTML = `<div class="alert alert-danger">Error: ${error}</div>`;
+                    ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                 });
         });
     </script>

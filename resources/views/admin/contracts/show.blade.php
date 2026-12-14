@@ -9,7 +9,7 @@
     <style>
         .sh-info-label {
             font-size: 12px;
-            color: #8792a2;
+            color: var(--ui-muted);
             text-transform: uppercase;
             letter-spacing: 0.03em;
             margin-bottom: 2px;
@@ -17,7 +17,7 @@
 
         .sh-info-value {
             font-size: 14px;
-            color: #16233b;
+            color: var(--ui-text);
             font-weight: 500;
         }
 
@@ -32,11 +32,11 @@
 
         .sh-unit-extra {
             font-size: 12px;
-            color: #6b7280;
+            color: var(--ui-text-2);
         }
 
         .sh-unit-extra strong {
-            color: #16233b;
+            color: var(--ui-text);
         }
     </style>
 
@@ -70,11 +70,11 @@
                     <h5 class="card-title mb-0">{{ $contract->project_name }}</h5>
                     <div class="d-flex gap-2">
                         @if ($contract->project_type)
-                            <span class="sh-status-pill"
-                                style="background: {{ $typeColor }};">{{ $contract->project_type }}</span>
+                            <span class="sh-status-pill ui-tint"
+                                style="--c: {{ $typeColor }};">{{ $contract->project_type }}</span>
                         @endif
-                        <span class="sh-status-pill"
-                            style="background: {{ $statusColor }};">{{ ucfirst($contract->status) }}</span>
+                        <span class="sh-status-pill ui-tint"
+                            style="--c: {{ $statusColor }};">{{ ucfirst($contract->status) }}</span>
                     </div>
                 </div>
                 <div class="card-body">

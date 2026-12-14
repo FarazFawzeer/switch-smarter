@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Leave Requests'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Times & Approval', 'subtitle' => 'Leave Requests'])
+    @include('layouts.partials.page-title', ['title' => 'Times & Approval', 'subtitle' => 'Leave Requests', 'export' => true])
 
     @php
         $tabs = ['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled', 'all' => 'All'];
@@ -12,8 +12,8 @@
     <style>
         .lr-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
         .lr-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
-        .lr-table thead th { background: #F5F7FA; color: #56606f; font-weight: 600; padding: 10px 12px; border-bottom: 1px solid #e7e9ee; white-space: nowrap; }
-        .lr-table tbody td { padding: 11px 12px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
+        .lr-table thead th { background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
+        .lr-table tbody td { padding: 11px 12px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
         .lr-pill { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #fff; }
     </style>
 
@@ -79,7 +79,7 @@
                             <td style="max-width: 260px;">{{ $leave->reason }}</td>
                             <td class="text-nowrap text-muted">{{ $leave->created_at->format('d M, h:i A') }}</td>
                             <td>
-                                <span class="lr-pill" style="background: {{ $statusStyle[$leave->status] ?? '#8792a2' }};">{{ ucfirst($leave->status) }}</span>
+                                <span class="lr-pill ui-tint" style="--c: {{ $statusStyle[$leave->status] ?? '#8792a2' }};">{{ ucfirst($leave->status) }}</span>
                                 @if ($leave->reviewer)
                                     <div class="text-muted" style="font-size:11px;">by {{ $leave->reviewer->name }}{{ $leave->review_note ? ': ' . $leave->review_note : '' }}</div>
                                 @endif
@@ -128,8 +128,8 @@
                             body: JSON.stringify({ note: result.value || null })
                         })
                         .then(r => r.json())
-                        .then(data => Swal.fire(data.success ? 'Done' : 'Not changed', data.message, data.success ? 'success' : 'error')
-                            .then(() => location.reload()));
+                        .then(data => data.success ? ssDialog.done(data.message, 'reload')
+                            : ssDialog.alert({ type: 'error', title: 'Not changed', message: data.message }).then(() => location.reload()));
                 });
             });
         });

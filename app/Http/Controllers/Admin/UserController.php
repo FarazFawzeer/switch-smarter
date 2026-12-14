@@ -12,12 +12,25 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
-    public function index()
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
+    public function index(Request $request)
     {
-        $users = User::select('id', 'name', 'email', 'type', 'updated_at', 'image_path')
+        $query = User::select('id', 'name', 'email', 'type', 'created_at', 'updated_at', 'image_path')
             ->whereIn('type', ['Super Admin', 'Admin', 'Storekeeper', 'Tour Assistant', 'Staff'])
-            ->latest()
-            ->paginate(10);
+            ->latest();
+
+        if ($this->wantsExport($request)) {
+            return $this->exportListing($query, 'Users and Access', [
+                'Name'         => 'name',
+                'Email'        => 'email',
+                'Role'         => 'type',
+                'Created On'   => fn ($u) => $u->created_at?->format('d M Y'),
+                'Last Updated' => fn ($u) => $u->updated_at?->format('d M Y'),
+            ]);
+        }
+
+        $users = $query->paginate(10);
 
         return view('admin.users', compact('users'));
     }
@@ -73,7 +86,7 @@ class UserController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'User created successfully!',
+            'message' => 'User created.',
             'user'    => $user,
         ]);
     }
@@ -95,7 +108,7 @@ class UserController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'User deleted successfully!'
+            'message' => 'User deleted.'
         ]);
     }
 }

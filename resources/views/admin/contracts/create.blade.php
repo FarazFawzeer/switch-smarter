@@ -367,7 +367,9 @@
             const msgBox = document.getElementById('newRouteMessage');
 
             if (! routeNo) {
-                msgBox.innerHTML = '<div class="alert alert-danger">Route number is required.</div>';
+                const f = document.getElementById('modal_route_no');
+                ssMarkField(f, 'Enter the route number.');
+                f.focus();
                 return;
             }
 
@@ -403,13 +405,13 @@
                         msgBox.innerHTML = '';
                         bootstrap.Modal.getInstance(document.getElementById('newRouteModal')).hide();
                     } else {
-                        msgBox.innerHTML = `<div class="alert alert-danger">${Object.values(data.errors).flat().join('<br>')}</div>`;
+                        ssFormErrors(msgBox.closest('form') || document.querySelector('.page-content form'), data.errors);
                     }
                 })
                 .catch(() => {
                     btn.disabled = false;
                     btn.innerText = 'Create Route';
-                    msgBox.innerHTML = '<div class="alert alert-danger">Something went wrong. Please try again.</div>';
+                    ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                 });
         });
 
@@ -430,17 +432,14 @@
                 .then(data => {
                     let messageBox = document.getElementById('message');
                     if (data.success) {
-                        messageBox.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
-                        setTimeout(() => {
-                            window.location.href = data.redirect;
-                        }, 1000);
+                        ssDialog.done(data.message, data.redirect);
                     } else {
                         messageBox.innerHTML = '';
                         ssFormErrors(form, data.errors || { general: [data.message || 'Could not save.'] });
                     }
                 })
                 .catch(error => {
-                    document.getElementById('message').innerHTML = `<div class="alert alert-danger">Error: ${error}</div>`;
+                    ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                 });
         });
     </script>

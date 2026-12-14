@@ -1,7 +1,7 @@
-@extends('layouts.vertical', ['subtitle' => 'Site View'])
+@extends('layouts.vertical', ['subtitle' => 'Sites'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Sites', 'subtitle' => 'View'])
+    @include('layouts.partials.page-title', ['title' => 'Sites', 'subtitle' => 'Sites'])
 
     <div class="card">
         <div class="card-header">
@@ -54,7 +54,7 @@
                             <tr id="site-{{ $site->id }}">
                                 <td>{{ $site->site_name }}</td>
                                 <td>{{ optional($site->contract)->project_name ?? '—' }}</td>
-                                <td>{{ $site->address ?? '—' }}</td>
+                                <td class="ss-wrap">{{ $site->address ?? '—' }}</td>
                                 <td>
                                     <a href="https://www.google.com/maps?q={{ $site->latitude }},{{ $site->longitude }}"
                                         target="_blank" class="text-secondary">
@@ -131,13 +131,13 @@
                             .then(data => {
                                 if (data.success) {
                                     document.getElementById('site-' + siteId).remove();
-                                    Swal.fire('Deleted!', data.message, 'success');
+                                    ssDialog.done(data.message);
                                 } else {
-                                    Swal.fire('Error!', data.message || 'Something went wrong!', 'error');
+                                    ssDialog.alert({ type: 'error', title: 'Could not delete', message: data.message || 'Please try again.' });
                                 }
                             })
                             .catch(error => {
-                                Swal.fire('Error!', 'Something went wrong!', 'error');
+                                ssDialog.alert({ type: 'error', title: 'Connection problem', message: 'Could not reach the server. Please check your connection and try again.' });
                             });
                     }
                 });

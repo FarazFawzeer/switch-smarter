@@ -1,53 +1,32 @@
-@extends('layouts.technician', ['subtitle' => 'Select Activity'])
+@extends('layouts.technician', ['subtitle' => 'New activity', 'back' => route('technician.jobs.index')])
 
 @section('content')
-    <style>
-        .sa-header {
-            background: #2E5AAC; color: #fff; padding: 14px 16px; border-radius: 14px;
-            display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
-        }
-        .sa-header a { color: #fff; font-size: 20px; }
-        .sa-option {
-            display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 14px;
-            padding: 16px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); margin-bottom: 10px;
-            text-decoration: none; color: inherit; border-left: 5px solid var(--opt-color);
-        }
-        .sa-option:hover { box-shadow: 0 6px 16px rgba(15,42,67,0.10); }
-        .sa-icon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff; background: var(--opt-color); flex-shrink: 0; }
-        .sa-option .title { font-weight: 700; color: #16233b; }
-        .sa-option .desc { font-size: 12px; color: #8792a2; }
-        .sa-option .chev { margin-left: auto; color: #c3c9d1; font-size: 20px; }
-    </style>
-
-    <div class="sa-header">
-        <a href="{{ route('technician.jobs.index') }}"><x-ui-icon name="arrow-left" /></a>
-        <span class="fw-bold">Select Activity</span>
-    </div>
-
-    <p class="text-muted small mb-3">Choose the type of activity</p>
-
     @php
         $options = [
-            ['type' => 'ppm', 'label' => 'Preventive Maintenance', 'desc' => 'Planned and scheduled maintenance', 'color' => '#2E9E5B', 'icon' => 'calendar'],
-            ['type' => 'casual_job', 'label' => 'Casual Job', 'desc' => 'Non-routine work / paid service', 'color' => '#9B59B6', 'icon' => 'briefcase'],
-            ['type' => 'repair', 'label' => 'Repair', 'desc' => 'Repair under warranty / free of charge', 'color' => '#F0730A', 'icon' => 'wrench'],
-            ['type' => 'breakdown', 'label' => 'Breakdown', 'desc' => 'Unplanned breakdown / emergency', 'color' => '#D64545', 'icon' => 'alert'],
+            ['type' => 'ppm',        'label' => 'Preventive Maintenance', 'desc' => 'Planned monthly PPM visit',        'color' => '#2E9E5B', 'icon' => 'calendar'],
+            ['type' => 'casual_job', 'label' => 'Casual Job',             'desc' => 'Non-routine or paid service',      'color' => '#8E5BD6', 'icon' => 'briefcase'],
+            ['type' => 'repair',     'label' => 'Repair',                 'desc' => 'Warranty or contract repair',      'color' => '#E08A00', 'icon' => 'wrench'],
+            ['type' => 'breakdown',  'label' => 'Breakdown',              'desc' => 'Unplanned breakdown or emergency', 'color' => '#D64545', 'icon' => 'alert'],
         ];
     @endphp
 
-    @foreach($options as $opt)
-        <a href="{{ route('technician.activities.search-form', $opt['type']) }}" class="sa-option" style="--opt-color: {{ $opt['color'] }};">
-            <div class="sa-icon"><x-ui-icon :name="$opt['icon']" size="22" stroke="2" /></div>
-            <div>
-                <div class="title">{{ $opt['label'] }}</div>
-                <div class="desc">{{ $opt['desc'] }}</div>
-            </div>
-            <x-ui-icon name="chevron-right" class="chev" />
-        </a>
-    @endforeach
+    <p class="ta-intro">What kind of work are you starting?</p>
 
-    <div class="alert alert-light border small mt-3 mb-0">
-        <x-ui-icon name="info" />
-        Date &amp; Time will be auto-captured once you start the activity.
+    <div class="ta-list">
+        @foreach ($options as $opt)
+            <a href="{{ route('technician.activities.search-form', $opt['type']) }}" class="ta-item">
+                <span class="ta-option-icon" style="--c: {{ $opt['color'] }};"><x-ui-icon :name="$opt['icon']" /></span>
+                <div class="ta-tl-main">
+                    <div class="ta-tl-title">{{ $opt['label'] }}</div>
+                    <div class="ta-tl-sub">{{ $opt['desc'] }}</div>
+                </div>
+                <span class="ta-item-chev"><x-ui-icon name="chevron-right" /></span>
+            </a>
+        @endforeach
+    </div>
+
+    <div class="ta-alert mt-3">
+        <x-ui-icon name="clock" />
+        <span>The date, time and your location are recorded automatically when you start.</span>
     </div>
 @endsection

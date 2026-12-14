@@ -25,7 +25,7 @@
 
         .jt-field-label {
             font-size: 12px;
-            color: #8792a2;
+            color: var(--ui-muted);
             text-transform: uppercase;
             letter-spacing: 0.03em;
             margin-bottom: 2px;
@@ -33,7 +33,7 @@
 
         .jt-field-value {
             font-size: 14px;
-            color: #16233b;
+            color: var(--ui-text);
             font-weight: 500;
         }
 
@@ -119,7 +119,7 @@
                         </p>
                         @if ($availableTechnicians->isNotEmpty() && $job->status !== 'completed')
                             <div class="d-flex gap-2">
-                                <select id="addTechnicianSelect" class="form-select form-select-sm" style="width: 190px;">
+                                <select id="addTechnicianSelect" class="form-select form-select-sm" style="flex: 1 1 auto; min-width: 0; max-width: 240px;">
                                     <option value="">Add technician…</option>
                                     @foreach ($availableTechnicians as $tech)
                                         <option value="{{ $tech->id }}">{{ $tech->name }}</option>
@@ -344,8 +344,8 @@
                 })
                 .then(r => r.json())
                 .then(data => {
-                    Swal.fire(data.success ? 'Added' : 'Not added', data.message, data.success ? 'success' : 'error')
-                        .then(() => data.success ? location.reload() : (this.disabled = false));
+                    if (data.success) ssDialog.done(data.message, 'reload');
+                    else { this.disabled = false; ssDialog.alert({ type: 'error', title: 'Not added', message: data.message }); }
                 });
         });
     </script>

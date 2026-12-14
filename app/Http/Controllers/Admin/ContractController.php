@@ -22,6 +22,8 @@ use Illuminate\Routing\Controllers\Middleware;
 
 class ContractController extends Controller implements HasMiddleware
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     /** Rev 9: Engineers / Supervisors can only view the Master List. */
     public static function middleware(): array
     {
@@ -183,6 +185,33 @@ class ContractController extends Controller implements HasMiddleware
             $query->orderBy('contracts.project_name')->orderBy('elevator_units.identification_no');
         }
 
+        if ($this->wantsExport($request)) {
+            $d = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d M Y') : '';
+            return $this->exportListing($query, 'Master List', [
+                'Unit ID'         => 'identification_no',
+                'Unit No'         => 'unit_number',
+                'Project'         => 'project_name',
+                'Project Type'    => 'project_type',
+                'Location'        => 'location',
+                'Contract No'     => 'contract_number',
+                'Route'           => 'route_no',
+                'Engineer'        => 'engineer_name',
+                'Supervisor'      => 'supervisor_name',
+                'Technician'      => 'technician_name',
+                'Contract Start'  => fn ($u) => $d($u->contract_start_date),
+                'Contract End'    => fn ($u) => $d($u->contract_end_date),
+                'Contract Status' => fn ($u) => ucfirst((string) $u->contract_status),
+                'Unit Type'       => 'unit_type',
+                'Elevator Type'   => 'elevator_type',
+                'Speed'           => 'speed',
+                'Capacity'        => 'capacity',
+                'Brand'           => 'brand',
+                'Model'           => 'model',
+                'Unit Status'     => fn ($u) => ucfirst((string) $u->operational_status),
+                'Added On'        => fn ($u) => $d($u->created_at),
+            ]);
+        }
+
         $units = $query->paginate(25)->withQueryString();
 
         $engineers = User::where('type', 'Engineer')->select('id', 'name')->get();
@@ -222,6 +251,21 @@ class ContractController extends Controller implements HasMiddleware
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
+        }
+
+        if ($this->wantsExport($request)) {
+            return $this->exportListing($query->latest(), 'Projects', [
+                'Project'      => 'project_name',
+                'Project Type' => 'project_type',
+                'Location'     => 'location',
+                'Contract No'  => 'contract_number',
+                'Route'        => 'route.route_no',
+                'Engineer'     => 'engineer.name',
+                'Units'        => fn ($c) => $c->elevatorUnits->count(),
+                'Start'        => 'contract_start_date',
+                'End'          => 'contract_end_date',
+                'Status'       => fn ($c) => ucfirst((string) $c->status),
+            ]);
         }
 
         $contracts = $query->latest()->paginate(9)->withQueryString();
@@ -306,7 +350,7 @@ class ContractController extends Controller implements HasMiddleware
 
         return response()->json([
             'success'  => true,
-            'message'  => 'Project saved successfully!',
+            'message'  => 'Project saved.',
             'contract' => $contract,
             'redirect' => route('admin.contracts.show', $contract->id),
         ]);
@@ -411,7 +455,7 @@ class ContractController extends Controller implements HasMiddleware
 
         return response()->json([
             'success'  => true,
-            'message'  => 'Project updated successfully!',
+            'message'  => 'Project updated.',
             'redirect' => route('admin.contracts.show', $contract->id),
         ]);
     }
@@ -441,7 +485,7 @@ class ContractController extends Controller implements HasMiddleware
 
         return response()->json([
             'success' => true,
-            'message' => 'Project deleted successfully!'
+            'message' => 'Project deleted.'
         ]);
     }
 
@@ -634,7 +678,7 @@ class ContractController extends Controller implements HasMiddleware
 
         return response()->json([
             'success'  => true,
-            'message'  => 'Elevator units imported successfully!',
+            'message'  => 'Elevator units imported.',
             'redirect' => route('admin.contracts.show', $contract->id),
         ]);
     }
@@ -744,7 +788,7 @@ class ContractController extends Controller implements HasMiddleware
 
         return response()->json([
             'success'  => true,
-            'message'  => 'Contract renewed successfully! You can now schedule PPM for the new term.',
+            'message'  => 'Contract renewed. You can now schedule PPM for the new term.',
             'redirect' => route('admin.contracts.show', $contract->id),
         ]);
     }

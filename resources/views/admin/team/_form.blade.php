@@ -19,12 +19,12 @@
     .tf-req { color: #D64545; }
     .tf-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     @media (max-width: 575.98px) { .tf-cats { grid-template-columns: 1fr; } }
-    .tf-cat { position: relative; border: 1px solid var(--ss-border, #e2e6ec); border-radius: 12px; padding: 12px 14px 12px 42px; cursor: pointer; transition: border-color .15s, background-color .15s; margin: 0; }
+    .tf-cat { position: relative; border: 1px solid var(--ss-border, var(--ui-border)); border-radius: 12px; padding: 12px 14px 12px 42px; cursor: pointer; transition: border-color .15s, background-color .15s; margin: 0; }
     .tf-cat input { position: absolute; left: 14px; top: 14px; width: 18px; height: 18px; }
     .tf-cat strong { display: block; color: var(--ss-text, #16233b); font-size: 14px; }
     .tf-cat span { font-size: 12px; color: var(--ss-muted, #8792a2); }
-    .tf-cat:has(input:checked) { border-color: var(--ss-primary, #2E5AAC); background: color-mix(in srgb, var(--ss-primary, #2E5AAC) 6%, transparent); }
-    .tf-routes { border: 1px solid var(--ss-border, #e2e6ec); border-radius: 12px; padding: 10px 14px; max-height: 240px; overflow: auto; }
+    .tf-cat:has(input:checked) { border-color: var(--ss-primary); background: color-mix(in srgb, var(--ss-primary) 6%, transparent); }
+    .tf-routes { border: 1px solid var(--ss-border, var(--ui-border)); border-radius: 12px; padding: 10px 14px; max-height: 240px; overflow: auto; }
     .tf-invalid-box { border-color: #D64545 !important; box-shadow: 0 0 0 3px rgba(214, 69, 69, .12); }
 </style>
 
@@ -154,7 +154,7 @@
     </div>
 
     <div class="d-flex justify-content-end gap-2 mt-4">
-        <a href="{{ $isEdit ? route('admin.team.show', $member->id) : route('admin.team.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        <a href="{{ $isEdit ? route('admin.team.show', $member->id) : route('admin.team.index') }}" class="btn btn-secondary">Cancel</a>
         <button type="submit" class="btn btn-primary" id="teamSubmit">{{ $isEdit ? 'Save changes' : 'Create team member' }}</button>
     </div>
 </form>
@@ -209,11 +209,13 @@
             form.querySelectorAll('.tf-err').forEach(el => el.remove());
         }
         function showErrors(errors) {
-            let first = null;
+            let first = null, marked = 0;
+            const loose = [];
             Object.entries(errors).forEach(([key, messages]) => {
                 const base = key.split('.')[0];
                 const el = fieldBox[base] ? fieldBox[base]() : form.querySelector(`[name="${base}"]`);
-                if (!el) return;
+                if (!el || !el.getClientRects().length) { loose.push(messages[0]); return; }
+                marked++;
                 if (fieldBox[base]) el.classList.add('tf-invalid-box'); else el.classList.add('is-invalid');
                 const note = document.createElement('div');
                 note.className = 'invalid-feedback d-block tf-err';
@@ -221,13 +223,11 @@
                 el.insertAdjacentElement('afterend', note);
                 first = first || el;
             });
-            const list = Object.values(errors).flat();
-            Swal.fire({
-                icon: 'error',
-                title: 'Please check the form',
-                html: '<ul class="text-start mb-0" style="padding-left:18px;">' + list.map(m => `<li>${esc(m)}</li>`).join('') + '</ul>',
-                confirmButtonText: 'OK, fix it',
-            }).then(() => first && first.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+            // marked fields speak for themselves; a pop-up only for anything without a field
+            const go = () => { if (!first) return; first.scrollIntoView({ behavior: 'smooth', block: 'center' }); first.classList.remove('ss-shake'); void first.offsetWidth; first.classList.add('ss-shake'); };
+            if (loose.length) { ssDialog.errors(loose).then(go); return; }
+            go();
+            if (marked > 1) ssDialog.toast('Please fix the ' + marked + ' highlighted fields.', 'error');
         }
 
         form.addEventListener('submit', function(e) {
@@ -245,12 +245,11 @@
             .then(({ data }) => {
                 btn.disabled = false;
                 if (data.success) {
-                    Swal.fire({ icon: 'success', title: 'Saved', text: data.message, timer: 1600, showConfirmButton: false })
-                        .then(() => { window.location.href = data.redirect || @json(route('admin.team.index')); });
+                    ssDialog.done(data.message, data.redirect || @json(route('admin.team.index')));
                 } else if (data.errors) {
                     showErrors(data.errors);
                 } else {
-                    Swal.fire('Not saved', data.message || 'Something went wrong — please try again.', 'error');
+                    ssDialog.alert({ type: 'error', title: 'Not saved', message: data.message || 'Something went wrong. Please try again.' });
                 }
             })
             .catch(() => {

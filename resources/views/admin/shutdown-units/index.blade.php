@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Shutdown Units'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Breakdown', 'subtitle' => 'Shutdown Units'])
+    @include('layouts.partials.page-title', ['title' => 'Breakdown', 'subtitle' => 'Shutdown Units', 'export' => true])
 
     <style>
         .sd-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
@@ -9,8 +9,8 @@
         .sd-hero .num { font-size: 34px; font-weight: 800; line-height: 1; }
         .sd-hero iconify-icon { font-size: 40px; opacity: .9; }
         .sd-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
-        .sd-table thead th { background: #F5F7FA; color: #56606f; font-weight: 600; padding: 10px 12px; border-bottom: 1px solid #e7e9ee; white-space: nowrap; }
-        .sd-table tbody td { padding: 11px 12px; border-bottom: 1px solid #f0f1f4; vertical-align: middle; }
+        .sd-table thead th { background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
+        .sd-table tbody td { padding: 11px 12px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
         .sd-table tbody tr { border-left: 3px solid #D64545; }
         .sd-days { display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
         .sd-days.critical { background: #D64545; color: #fff; }
@@ -121,8 +121,8 @@
                     if (!result.isConfirmed) return;
                     fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' } })
                         .then(r => r.json())
-                        .then(data => Swal.fire(data.success ? 'Done' : 'Not changed', data.message, data.success ? 'success' : 'error')
-                            .then(() => location.reload()));
+                        .then(data => data.success ? ssDialog.done(data.message, 'reload')
+                            : ssDialog.alert({ type: 'error', title: 'Not changed', message: data.message }).then(() => location.reload()));
                 });
             });
         });

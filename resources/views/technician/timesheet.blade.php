@@ -1,52 +1,40 @@
-@extends('layouts.technician', ['subtitle' => 'My Timesheet'])
+@extends('layouts.technician', ['subtitle' => 'My timesheet', 'back' => route('technician.profile')])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Dashboard', 'subtitle' => 'My Timesheet'])
+    <p class="ta-intro">Your working hours for {{ now()->format('F Y') }}.</p>
 
-    <p class="text-muted small mb-3">{{ now()->format('F Y') }}</p>
-
-    <div class="row g-2 mb-3">
-        <div class="col-6">
-            <div class="card text-center mb-0">
-                <div class="card-body py-3">
-                    <p class="text-muted small mb-1">Total Hours</p>
-                    <p class="fw-bold mb-0 fs-22">{{ number_format($totalHours, 1) }}</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-6">
-            <div class="card text-center mb-0">
-                <div class="card-body py-3">
-                    <p class="text-muted small mb-1">OT Hours</p>
-                    <p class="fw-bold mb-0 fs-22" style="color:#D64545;">{{ number_format($totalOt, 1) }}</p>
-                </div>
-            </div>
-        </div>
+    <div class="ta-pair">
+        <div><span>Total hours</span><strong>{{ number_format($totalHours, 1) }}</strong><small>hrs</small></div>
+        <div><span>Overtime</span><strong>{{ number_format($totalOt, 1) }}</strong><small>hrs</small></div>
     </div>
 
-    @forelse($records as $record)
-        <div class="card mb-2">
-            <div class="card-body py-3">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <p class="fw-bold mb-1">{{ $record->work_date->format('d M Y') }}</p>
-                        <p class="text-muted small mb-0">
-                            {{ $record->check_in_time?->format('h:i A') ?? '—' }} – {{ $record->check_out_time?->format('h:i A') ?? '—' }}
-                        </p>
+    @if ($records->isEmpty())
+        <div class="ta-empty">
+            <div class="ta-empty-icon"><x-ui-icon name="clock" /></div>
+            <strong>No records yet</strong>
+            <p>Your working days this month will appear here.</p>
+        </div>
+    @else
+        <div class="ta-section"><h2>Days</h2></div>
+        <div class="ta-list">
+            @foreach ($records as $record)
+                <div class="ta-item is-static">
+                    <span class="ta-tl-icon" style="flex-direction: column; gap: 0; line-height: 1;">
+                        <b style="font-size: 15px; font-weight: 600; color: var(--ui-text);">{{ $record->work_date->format('j') }}</b>
+                        <small style="font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--ui-muted);">{{ $record->work_date->format('D') }}</small>
+                    </span>
+                    <div class="ta-tl-main">
+                        <div class="ta-tl-title">{{ $record->check_in_time?->format('g:i A') ?? '—' }} – {{ $record->check_out_time?->format('g:i A') ?? '—' }}</div>
+                        <div class="ta-tl-sub">{{ $record->work_date->format('l, j M') }}</div>
                     </div>
-                    <div class="text-end">
-                        <p class="mb-0 fw-bold">{{ $record->total_hours ?? '—' }} hrs</p>
-                        @if($record->ot_hours > 0)
-                            <p class="mb-0 small" style="color:#D64545;">+{{ $record->ot_hours }} OT</p>
+                    <div class="ta-tl-side">
+                        <span class="ta-tl-time" style="font-size: 14px; color: var(--ui-text); font-weight: 600;">{{ $record->total_hours !== null ? $record->total_hours . ' h' : '—' }}</span>
+                        @if ($record->ot_hours > 0)
+                            <span class="ta-tag is-ongoing">+{{ $record->ot_hours }} OT</span>
                         @endif
                     </div>
                 </div>
-            </div>
+            @endforeach
         </div>
-    @empty
-        <div class="text-center text-muted py-5">
-            <x-ui-icon name="clock" size="40" style="opacity: 0.4" />
-            <p class="mt-2 mb-0">No attendance records yet this month.</p>
-        </div>
-    @endforelse
+    @endif
 @endsection

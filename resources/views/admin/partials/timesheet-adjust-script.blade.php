@@ -42,7 +42,7 @@
                         }
                     }).then(result => {
                         if (result.isConfirmed && result.value) {
-                            Swal.fire('Saved', result.value.message, 'success').then(() => location.reload());
+                            ssDialog.done(result.value.message, 'reload');
                         }
                     });
                 });
@@ -109,7 +109,7 @@
                         }
                     }).then(result => {
                         if (result.isConfirmed && result.value) {
-                            Swal.fire('Completed', result.value.message, 'success').then(() => location.reload());
+                            ssDialog.done(result.value.message, 'reload');
                         }
                     });
                 });
@@ -169,7 +169,7 @@
                                 return data;
                             }).catch(() => { Swal.showValidationMessage('No connection — please try again.'); return false; });
                         }
-                    }).then(r => { if (r.isConfirmed && r.value) Swal.fire('Moved', r.value.message, 'success').then(() => location.reload()); });
+                    }).then(r => { if (r.isConfirmed && r.value) ssDialog.done(r.value.message, 'reload'); });
                 });
             });
 

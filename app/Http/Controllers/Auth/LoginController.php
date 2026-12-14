@@ -27,7 +27,7 @@ class LoginController extends Controller
             $seconds = RateLimiter::availableIn($throttleKey);
 
             return back()->withInput($request->only('email'))->withErrors([
-                'email' => "Too many login attempts. Please try again in {$seconds} seconds.",
+                'email' => __('auth.throttle', ['seconds' => $seconds]),
             ]);
         }
 
@@ -48,7 +48,7 @@ class LoginController extends Controller
         RateLimiter::hit($throttleKey);
 
         return back()->withInput($request->only('email'))->withErrors([
-            'email' => 'The provided credentials do not match our records.',
+            'email' => __('auth.failed'),
         ]);
     }
 

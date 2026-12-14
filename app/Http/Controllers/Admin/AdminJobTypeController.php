@@ -11,6 +11,8 @@ use Illuminate\Support\Carbon;
 
 class AdminJobTypeController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     public function breakdown(Request $request)
     {
         return $this->renderIndex($request, 'breakdown', 'Breakdown', 'admin.job-types.breakdown', 'admin.job-types.breakdown');
@@ -207,7 +209,56 @@ class AdminJobTypeController extends Controller
         }
 
         $dir = $request->get('dir') === 'asc' ? 'asc' : 'desc';
-        $jobs = $query->orderBy('scheduled_date', $request->get('sort') === 'date' ? $dir : 'desc')->orderByDesc('id')->paginate(30)->withQueryString();
+        $query->orderBy('scheduled_date', $request->get('sort') === 'date' ? $dir : 'desc')->orderByDesc('id');
+
+        if ($this->wantsExport($request)) {
+            $time = fn ($t) => $t?->format('d M Y h:i A');
+            $columns = [
+                'Job No'        => fn ($j) => $j->displayCode(),
+                'Date'          => 'scheduled_date',
+                'Project'       => 'contract.project_name',
+                'Location'      => 'contract.location',
+                'Route'         => 'contract.route.route_no',
+                'Unit ID'       => 'unit.identification_no',
+                'Unit No'       => 'unit.unit_number',
+                'Technician(s)' => fn ($j) => $j->technicianLabel(),
+                'Engineer'      => 'contract.engineer.name',
+                'Status'        => fn ($j) => \App\Http\Controllers\Admin\MonthlyMaintenanceController::statusLabel($j),
+            ];
+            if ($jobType === 'breakdown') {
+                $columns += [
+                    'Breakdown Cause'  => fn ($j) => $j->breakdown_cause ?: $j->helpers->pluck('breakdown_cause')->filter()->first(),
+                    'Immediate Action' => 'immediate_action_taken',
+                    'Unit After Job'   => fn ($j) => ucfirst((string) $j->unit_status_after),
+                    'Shutdown Reason'  => 'shutdown_reason',
+                ];
+            }
+            if ($jobType === 'repair') {
+                $columns += [
+                    'Repair Job No'   => 'repair_job_no',
+                    'Scope of Work'   => 'scope_of_work',
+                    'Quotation Date'  => 'quotation_date',
+                    'Quotation Value' => 'quotation_value',
+                    'PO Status'       => fn ($j) => ucfirst(str_replace('_', ' ', (string) $j->po_status)),
+                    'PO Number'       => 'po_number',
+                    'PO Received'     => 'po_received_date',
+                    'Material Status' => fn ($j) => ucfirst(str_replace('_', ' ', (string) $j->material_status)),
+                ];
+            }
+            if ($jobType === 'casual_job') {
+                $columns += ['Customer' => 'customer_name', 'Scope of Work' => 'scope_of_work'];
+            }
+            $columns += [
+                'Details'  => 'description',
+                'Cost'     => 'cost',
+                'Started'  => fn ($j) => $time($j->check_in_time),
+                'Finished' => fn ($j) => $time($j->check_out_time),
+            ];
+
+            return $this->exportListing($query, $label . ($searchAllMonths ? '' : ' ' . sprintf('%04d-%02d', $year, $month)), $columns);
+        }
+
+        $jobs = $query->paginate(30)->withQueryString();
 
         $engineers = User::where('type', 'Engineer')->select('id', 'name')->get();
         $technicians = User::where('type', 'Technician')->select('id', 'name', 'employee_id')->get();
@@ -327,7 +378,7 @@ class AdminJobTypeController extends Controller
 
         return response()->json([
             'success'  => true,
-            'message'  => 'Casual Job created successfully! It will now appear in the assigned technician\'s job list.',
+            'message'  => 'Casual Job created. It will now appear in the assigned technician\'s job list.',
             'redirect' => route('admin.job-types.show', $job->id),
         ]);
     }

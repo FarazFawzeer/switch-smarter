@@ -4,9 +4,6 @@
     @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Material Request'])
     @include('admin.stores._styles')
 
-    @if (session('success'))
-        <div class="alert alert-success py-2">{{ session('success') }}</div>
-    @endif
 
     @php
         $item = $mr->item;
@@ -24,7 +21,7 @@
                             <h4 class="mb-0">{{ $mr->reference() }}</h4>
                             @unless ($mr->mrn_no)<div class="st-sub">MRN number is given on approval</div>@endunless
                         </div>
-                        <span class="st-pill" style="background:{{ $mr->statusColor() }}; font-size:12px;">{{ $mr->statusLabel() }}</span>
+                        <span class="st-pill ui-tint" style="--c: {{ $mr->statusColor() }}; font-size:12px;">{{ $mr->statusLabel() }}</span>
                     </div>
 
                     <div class="row">
@@ -176,7 +173,7 @@
                     if (!r.isConfirmed) return;
                     btn.disabled = true;
                     post(url, payload).then(res => {
-                        Swal.fire(res.ok ? 'Done' : 'Not saved', res.message, res.ok ? 'success' : 'error').then(() => res.ok ? location.reload() : (btn.disabled = false));
+                        if (res.ok) ssDialog.done(res.message, 'reload'); else { btn.disabled = false; ssDialog.alert({ type: 'error', title: 'Not saved', message: res.message }); }
                     });
                 });
             };

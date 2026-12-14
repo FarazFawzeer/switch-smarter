@@ -636,7 +636,7 @@ class TechnicianJobController extends Controller
 
         return response()->json([
             'success'  => true,
-            'message'  => 'Activity completed successfully!',
+            'message'  => 'Activity completed.',
             'redirect' => route('technician.jobs.index'),
         ]);
     }

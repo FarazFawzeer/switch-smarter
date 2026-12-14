@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Validator;
  */
 class LeaveRequestController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ExportsListing;
+
     private const ADMIN_ROLES = ['Super Admin', 'Admin', 'Manager'];
 
     public function index(Request $request)
@@ -44,6 +46,22 @@ class LeaveRequestController extends Controller
         }
         if ($request->filled('to')) {
             $query->whereDate('start_date', '<=', $request->input('to'));
+        }
+
+        if ($this->wantsExport($request)) {
+            return $this->exportListing($query->orderBy('start_date'), 'Leave Requests', [
+                'Employee ID' => 'technician.employee_id',
+                'Technician'  => 'technician.name',
+                'Supervisor'  => 'technician.supervisor.name',
+                'Leave Type'  => fn ($l) => ucfirst(str_replace('_', ' ', (string) $l->leave_type)),
+                'From'        => 'start_date',
+                'To'          => 'end_date',
+                'Days'        => 'days',
+                'Reason'      => 'reason',
+                'Status'      => fn ($l) => ucfirst((string) $l->status),
+                'Reviewed By' => 'reviewer.name',
+                'Requested On' => fn ($l) => $l->created_at?->format('d M Y'),
+            ]);
         }
 
         $requests = $query->orderBy('start_date')->paginate(20)->withQueryString();
