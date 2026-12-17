@@ -208,8 +208,7 @@ class TeamController extends Controller
         if ($request->hasFile('image_path')) {
             $file = $request->file('image_path');
             $filename = time() . '_' . Str::slug($request->name) . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('team', $filename, 'public');
-            $data['image_path'] = 'team/' . $filename;
+            $data['image_path'] = \App\Support\ImageOptimizer::store($file, 'team', $filename, \App\Support\ImageOptimizer::AVATAR);   // resized + metadata stripped (images only)
         }
 
         $user = DB::transaction(function () use ($data, $routeIds) {
@@ -295,11 +294,11 @@ class TeamController extends Controller
         if ($request->hasFile('image_path')) {
             if ($team->image_path) {
                 Storage::disk('public')->delete($team->image_path);
+                \App\Support\ImageOptimizer::forgetThumbnails($team->image_path);
             }
             $file = $request->file('image_path');
             $filename = time() . '_' . Str::slug($request->name) . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('team', $filename, 'public');
-            $data['image_path'] = 'team/' . $filename;
+            $data['image_path'] = \App\Support\ImageOptimizer::store($file, 'team', $filename, \App\Support\ImageOptimizer::AVATAR);   // resized + metadata stripped (images only)
         }
 
         DB::transaction(function () use ($team, $data, $routeIds) {

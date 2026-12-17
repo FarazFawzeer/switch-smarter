@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ImageOptimizer;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class FileController extends Controller
@@ -22,10 +24,18 @@ class FileController extends Controller
      * Serve a file from storage/app/public directly,
      * bypassing the need for the storage:link symlink.
      */
-    public function show(string $path)
+    public function show(Request $request, string $path)
     {
-        if (! Storage::disk('public')->exists($path)) {
+        if (str_contains($path, '..') || str_starts_with($path, '.thumbs') || ! Storage::disk('public')->exists($path)) {
             abort(404);
+        }
+
+        // ?w=160|400|800 → a small WebP copy (made once, then reused) for avatars, lists and photo grids
+        if ($width = (int) $request->query('w')) {
+            $thumb = ImageOptimizer::thumbnail($path, $width);
+            if ($thumb) {
+                $path = $thumb;
+            }
         }
 
         $fullPath = Storage::disk('public')->path($path);
@@ -38,9 +48,16 @@ class FileController extends Controller
             ]);
         }
 
-        return response()->file($fullPath, [
+        // every stored file has a unique name and never changes, so the browser may keep it for a year:
+        // each photo is downloaded once per device, then opens instantly (private: only for signed-in users)
+        $response = response()->file($fullPath, [
             'Content-Type'           => $mime,
             'X-Content-Type-Options' => 'nosniff',
         ]);
+        $response->setPrivate();
+        $response->setMaxAge(31536000);
+        $response->setImmutable();
+
+        return $response;
     }
 }

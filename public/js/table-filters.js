@@ -69,15 +69,23 @@
         if (input) setTimeout(() => input.focus(), 30);
     });
 
-    // close an open heading menu when the page or the table scrolls (it would float away otherwise)
-    function closeOpenMenus() {
+    // while the page or the table scrolls, an open heading menu stays with its heading,
+    // and closes once that heading is no longer on screen
+    function followHeadings() {
         document.querySelectorAll('.thf-btn[aria-expanded="true"]').forEach(btn => {
-            if (window.bootstrap) bootstrap.Dropdown.getOrCreateInstance(btn).hide();
+            const menu = btn.closest('.thf-dd')?.querySelector('.thf-menu');
+            const box = btn.closest('.table-responsive')?.getBoundingClientRect();
+            const topbar = document.querySelector('.app-topbar');
+            const r = btn.getBoundingClientRect();
+            const hidden = r.top < (topbar ? topbar.offsetHeight : 0) - 4 || r.bottom > window.innerHeight
+                || (box && (r.left < box.left - 4 || r.right > box.right + 4));
+            if (menu && !hidden) placeMenu(btn, menu);
+            else if (window.bootstrap) bootstrap.Dropdown.getOrCreateInstance(btn).hide();
         });
     }
-    window.addEventListener('resize', closeOpenMenus);
+    window.addEventListener('resize', followHeadings);
     document.addEventListener('scroll', function (e) {
         if (e.target.closest && e.target.closest('.thf-menu')) return; // scrolling inside a long list
-        closeOpenMenus();
+        followHeadings();
     }, true);
 })();

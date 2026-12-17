@@ -1,0 +1,21 @@
+/* One colour per job status, used by the office and the technician app. Change a colour here and it changes everywhere. */
+:root {
+    --st-todo: #E08A00;     /* waiting to start */
+    --st-active: #2A6BD1;   /* being worked on now */
+    --st-saved: #7A5CE0;    /* saved, not closed */
+    --st-done: #15915F;     /* finished */
+    --st-late: #D4383D;     /* date has passed */
+}
+html[data-bs-theme="dark"] {
+    --st-todo: #F2A83B; --st-active: #5E9BFF; --st-saved: #A08CFF; --st-done: #35C285; --st-late: #FF6B70;
+}
+.st-todo { --c: var(--st-todo); } .st-active { --c: var(--st-active); } .st-saved { --c: var(--st-saved); }
+.st-done { --c: var(--st-done); } .st-late { --c: var(--st-late); } .st-none { --c: #8792A2; }
+
+/* pill: colour dot + name */
+.st-pill { gap: 6px; font-size: 12px; }
+.st-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); flex: none; }
+
+/* share of each status as one bar */
+.st-bar { display: flex; gap: 2px; height: 6px; border-radius: 99px; overflow: hidden; background: var(--ui-active); }
+.st-bar i { display: block; min-width: 4px; background: var(--c); }

@@ -35,25 +35,18 @@
                 return;
             }
 
-            const statusMap = {
-                completed: ['done', 'Done'],
-                in_progress: ['ongoing', 'Ongoing'],
-                on_hold: ['hold', 'Saved'],
-                pending: ['todo', 'To do'],
-            };
             const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
             let html = '<div class="ta-list">';
             results.forEach(job => {
-                const [cls, label] = statusMap[job.status] || ['hold', job.status];
                 html += `
-                    <a href="${esc(job.url)}" class="ta-item">
-                        <span class="ta-tl-icon"><x-ui-icon name="layers" /></span>
+                    <a href="${esc(job.url)}" class="ta-item ${esc(job.class)}">
+                        <span class="ta-tl-icon is-status"><x-ui-icon name="layers" /></span>
                         <div class="ta-tl-main">
                             <div class="ta-tl-title">${esc(job.unit_id)}</div>
                             <div class="ta-tl-sub">${esc(job.project)}</div>
                         </div>
-                        <span class="ta-tag is-${cls}">${esc(label)}</span>
+                        <span class="ta-tag is-status">${esc(job.status)}</span>
                     </a>`;
             });
             resultsContainer.innerHTML = html + '</div>';

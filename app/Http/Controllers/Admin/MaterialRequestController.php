@@ -166,8 +166,7 @@ class MaterialRequestController extends Controller
         if ($request->hasFile('photo')) {
             $file = $request->file('photo');
             $name = time() . '_' . Str::random(6) . '.' . strtolower($file->getClientOriginalExtension());
-            $file->storeAs('material-requests', $name, 'public');
-            $data['photo_path'] = 'material-requests/' . $name;
+            $data['photo_path'] = \App\Support\ImageOptimizer::store($file, 'material-requests', $name, \App\Support\ImageOptimizer::PHOTO);   // resized + metadata stripped (images only)
         }
         unset($data['photo']);
 

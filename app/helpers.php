@@ -5,13 +5,14 @@ if (! function_exists('storage_asset')) {
      * Generate a URL for a file stored in storage/app/public,
      * served via our own route instead of relying on the storage:link symlink.
      */
-    function storage_asset(?string $path): ?string
+    function storage_asset(?string $path, ?int $width = null): ?string
     {
         if (! $path) {
             return null;
         }
 
-        return route('media.show', ['path' => $path]);
+        // ?w= asks for a small WebP copy (160 / 400 / 800 px wide) instead of the full photo
+        return route('media.show', ['path' => $path] + ($width ? ['w' => $width] : []));
     }
 }
 
@@ -22,10 +23,11 @@ if (! function_exists('user_avatar')) {
      * same person always gets the same colour. Handles both upload locations: profile photos saved
      * under public/uploads/… and team/admin photos saved on the storage "public" disk.
      */
-    function user_avatar(?string $path, ?string $name = null): string
+    function user_avatar(?string $path, ?string $name = null, int $width = 160): string
     {
         if ($path) {
-            return str_starts_with($path, 'uploads/') ? asset($path) : storage_asset($path);
+            // a small copy is plenty for an avatar (160 px covers a 64 px circle on sharp screens)
+            return str_starts_with($path, 'uploads/') ? asset($path) : storage_asset($path, $width);
         }
 
         return initials_avatar($name);

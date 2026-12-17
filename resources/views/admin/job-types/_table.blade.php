@@ -9,133 +9,35 @@
     .jt-month-select { font-weight: 700; font-size: 14px; }
 </style>
 
-{{-- Month/Year selector --}}
-<div class="card jt-card mb-3">
-    <div class="card-body py-3">
-        <form method="GET" action="{{ route($routeName) }}" id="monthForm" class="d-flex align-items-center gap-2 flex-wrap">
-            <iconify-icon icon="solar:calendar-mark-outline" style="font-size: 20px; color:var(--ui-accent);"></iconify-icon>
-            <select name="month" class="form-select form-select-sm jt-month-select filter-auto" style="width: 150px;">
-                @foreach($monthOptions as $num => $name)
-                    <option value="{{ $num }}" {{ $month == $num ? 'selected' : '' }}>{{ $name }}</option>
-                @endforeach
-            </select>
-            <select name="year" class="form-select form-select-sm jt-month-select filter-auto" style="width: 110px;">
-                @foreach($yearOptions as $y)
-                    <option value="{{ $y }}" {{ $year == $y ? 'selected' : '' }}>{{ $y }}</option>
-                @endforeach
-            </select>
-            @if($searchAllMonths)
-                <span class="small fw-semibold" style="color:var(--ui-accent);">
-                    Showing matches from all months — clear the column filters to go back to {{ \Illuminate\Support\Carbon::create()->month($month)->format('F') }} {{ $year }}.
-                </span>
-            @else
-                <span class="text-muted small">Showing {{ strtolower($label) }} records reported this month.</span>
-            @endif
-        </form>
-    </div>
-</div>
-
-{{-- Summary --}}
-<div class="row g-3 mb-3 ss-stats-6">
-    <div class="col-6 col-md-4">
-        <div class="card jt-card">
-            <div class="card-body d-flex align-items-center gap-2">
-                <div class="jt-stat-icon" style="background: var(--ui-accent-soft); color:var(--ui-accent);">
-                    <iconify-icon icon="solar:clipboard-list-outline"></iconify-icon>
-                </div>
-                <div>
-                    <div class="fw-bold fs-20">{{ $summary->total ?? 0 }}</div>
-                    <div class="small text-muted">Total</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4">
-        <div class="card jt-card">
-            <div class="card-body d-flex align-items-center gap-2">
-                <div class="jt-stat-icon" style="background: rgba(46,158,91,0.10); color:#2E9E5B;">
-                    <iconify-icon icon="solar:check-circle-outline"></iconify-icon>
-                </div>
-                <div>
-                    <div class="fw-bold fs-20">{{ $summary->completed ?? 0 }}</div>
-                    <div class="small text-muted">Completed</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4">
-        <div class="card jt-card">
-            <div class="card-body d-flex align-items-center gap-2">
-                <div class="jt-stat-icon" style="background: rgba(23,162,184,0.10); color:#17A2B8;">
-                    <iconify-icon icon="solar:hourglass-outline"></iconify-icon>
-                </div>
-                <div>
-                    <div class="fw-bold fs-20">{{ $summary->in_progress ?? 0 }}</div>
-                    <div class="small text-muted">In Progress</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4">
-        <div class="card jt-card">
-            <div class="card-body d-flex align-items-center gap-2">
-                <div class="jt-stat-icon" style="background: rgba(240,162,2,0.10); color:#F0A202;">
-                    <iconify-icon icon="solar:clock-circle-outline"></iconify-icon>
-                </div>
-                <div>
-                    <div class="fw-bold fs-20">{{ $summary->pending ?? 0 }}</div>
-                    <div class="small text-muted">Pending</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4">
-        <div class="card jt-card">
-            <div class="card-body d-flex align-items-center gap-2">
-                <div class="jt-stat-icon" style="background: rgba(214,69,69,0.10); color:#D64545;">
-                    <iconify-icon icon="solar:danger-triangle-outline"></iconify-icon>
-                </div>
-                <div>
-                    <div class="fw-bold fs-20">{{ $summary->overdue ?? 0 }}</div>
-                    <div class="small text-muted">Overdue</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    @if($jobType === 'casual_job')
-        <div class="col-6 col-md-4">
-            <div class="card jt-card">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="jt-stat-icon" style="background: var(--ui-accent-soft); color:var(--ui-accent);">
-                        <iconify-icon icon="solar:dollar-outline"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="fw-bold fs-20">{{ number_format($summary->total_cost ?? 0, 2) }}</div>
-                        <div class="small text-muted">Total Cost</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    @else
-        <div class="col-6 col-md-4">
-            <div class="card jt-card">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="jt-stat-icon" style="background: rgba(135,146,162,0.10); color:#8792a2;">
-                        <iconify-icon icon="solar:pause-circle-outline"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="fw-bold fs-20">{{ $summary->on_hold ?? 0 }}</div>
-                        <div class="small text-muted">Work Saved</div>
-                    </div>
-                </div>
-            </div>
-        </div>
+<x-page-head parent="Work Orders" :title="$label"
+    :sub="$searchAllMonths ? 'Showing matches from all months. Clear the filters to go back to one month' : ($jobType === 'casual_job' ? 'Casual jobs' : $label . ' jobs') . ' reported this month'" :export="true">
+    <x-month-nav :route="$routeName" :month="$month" :year="$year" :months="$monthOptions" :years="$yearOptions" />
+    @if ($jobType === 'casual_job')
+        <x-slot:action>
+            <a href="{{ route('admin.job-types.casual-job.create') }}" class="btn btn-sm btn-primary"><x-ui-icon name="plus" size="15" stroke="2.2" /> New Casual Job</a>
+        </x-slot:action>
     @endif
-</div>
+</x-page-head>
+
+@php
+    // every figure doubles as a one-click filter of the list below (click again = show all)
+    $byStatus = fn (string $key) => request()->fullUrlWithQuery(['status' => request('status') === $key ? null : $key, 'page' => null]);
+    $isOn = fn (string $key) => request('status') === $key;
+@endphp
+<x-stats :items="[
+    ['label' => 'Total', 'value' => number_format($summary->total ?? 0), 'icon' => 'clipboard', 'tone' => 'accent', 'url' => request()->fullUrlWithQuery(['status' => null, 'page' => null]), 'title' => 'Show all'],
+    ['label' => 'Completed', 'value' => number_format($summary->completed ?? 0), 'icon' => 'check-circle', 'status' => 'completed', 'url' => $byStatus('completed'), 'active' => $isOn('completed')],
+    ['label' => 'In Progress', 'value' => number_format($summary->in_progress ?? 0), 'icon' => 'activity', 'status' => 'in_progress', 'url' => $byStatus('in_progress'), 'active' => $isOn('in_progress')],
+    ['label' => 'Pending', 'value' => number_format($summary->pending ?? 0), 'icon' => 'clock', 'status' => 'pending', 'url' => $byStatus('pending'), 'active' => $isOn('pending')],
+    ['label' => 'Overdue', 'value' => number_format($summary->overdue ?? 0), 'icon' => 'alert', 'status' => 'overdue', 'url' => $byStatus('overdue'), 'active' => $isOn('overdue')],
+    $jobType === 'casual_job'
+        ? ['label' => 'Total Cost', 'value' => number_format($summary->total_cost ?? 0, 2), 'unit' => 'QAR', 'icon' => 'briefcase', 'tone' => 'accent']
+        : ['label' => 'Work Saved', 'value' => number_format($summary->on_hold ?? 0), 'icon' => 'pause-circle', 'status' => 'on_hold', 'url' => $byStatus('on_hold'), 'active' => $isOn('on_hold')],
+]" />
 
 {{-- Filters live in the column headings; this form just carries them --}}
 @php
-    $statusOptions = ['completed' => 'Completed', 'in_progress' => 'In Progress', 'pending' => 'Pending', 'overdue' => 'Overdue', 'on_hold' => 'Work Saved'];
+    $statusOptions = ['open' => 'Open (all months)', 'completed' => 'Completed', 'in_progress' => 'In Progress', 'pending' => 'Pending', 'overdue' => 'Overdue', 'on_hold' => 'Work Saved'];
     $engineerOptions = $engineers->pluck('name', 'id')->all();
     $technicianOptions = $technicians->mapWithKeys(fn ($t) => [$t->id => $t->name . ($t->employee_id ? ' (' . $t->employee_id . ')' : '')])->all();
     $routeOptions = $routes->pluck('route_no', 'id')->all();
@@ -167,16 +69,16 @@
 {{-- Job list --}}
 <div class="card jt-card">
 <style>
-    .jt-row-open td { background: rgba(23, 162, 184, 0.08) !important; }
-    .jt-row-open td:first-child { box-shadow: inset 4px 0 0 #17A2B8; }
-    .jt-row-saved td { background: rgba(122, 111, 208, 0.09) !important; }
-    .jt-row-saved td:first-child { box-shadow: inset 4px 0 0 #7A6FD0; }
+    .jt-row-open td { background: color-mix(in srgb, var(--st-active) 7%, transparent) !important; }
+    .jt-row-open td:first-child { box-shadow: inset 3px 0 0 var(--st-active); }
+    .jt-row-saved td { background: color-mix(in srgb, var(--st-saved) 7%, transparent) !important; }
+    .jt-row-saved td:first-child { box-shadow: inset 3px 0 0 var(--st-saved); }
     .jt-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ss-text-2, #56606f); margin: 0 0 8px; }
     .jt-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
 </style>
 <div class="jt-legend">
-    <span style="--c: #17A2B8;">In progress — still open on the technician's phone</span>
-    <span style="--c: #7A6FD0;">Work saved — not closed yet (close it from Timesheets)</span>
+    <span class="st-active">In progress — still open on the technician's phone</span>
+    <span class="st-saved">Work saved — not closed yet (close it from Timesheets)</span>
 </div>
     <div class="table-responsive">
         <table class="jt-table">
@@ -203,14 +105,6 @@
             <tbody>
                 @forelse($jobs as $job)
                     @php
-                        $isOverdue = in_array($job->status, ['pending', 'overdue']) && $job->scheduled_date->isPast();
-                        $statusMap = [
-                            'completed' => ['Completed', '#2E9E5B'],
-                            'in_progress' => ['In Progress', '#17A2B8'],
-                            'pending' => ['Pending', '#F0A202'],
-                            'on_hold' => ['Work Saved', '#7A6FD0'],
-                        ];
-                        [$statusLabel, $statusColor] = $isOverdue ? ['Overdue', '#D64545'] : ($statusMap[$job->status] ?? [ucfirst($job->status), '#8792a2']);
                         // Rev 9: not closed yet → coloured row (in progress = still open on the phone, saved = waiting for the office to close)
                         $openRowClass = $job->status === 'in_progress' ? 'jt-row-open' : ($job->status === 'on_hold' ? 'jt-row-saved' : '');
                     @endphp
@@ -267,7 +161,7 @@
                                 {{ $job->description ?? '—' }}
                             </span>
                         </td>
-                        <td><span class="jt-pill ui-tint" style="--c: {{ $statusColor }};">{{ $statusLabel }}</span></td>
+                        <td><x-job-status :job="$job" /></td>
                         <td class="text-center text-nowrap">
                             <a href="{{ route('admin.job-types.show', $job->id) }}" class="btn btn-sm btn-outline-primary">View</a>
                         </td>

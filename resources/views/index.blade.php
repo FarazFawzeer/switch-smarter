@@ -54,25 +54,39 @@
         $nextMonth = $monthStart->copy()->addMonthNoOverflow();
         $canGoNext = $nextMonth->lte(now()->startOfMonth());
 
+        // ---- work progress (month): [label, icon, list page] ----
+        $monthQuery = ['month' => $monthStart->month, 'year' => $monthStart->year];
+        $progressMeta = [
+            'ppm'        => ['PPM', 'clipboard', route('admin.monthly-maintenance.index', $monthQuery)],
+            'breakdown'  => ['Breakdowns', 'alert', route('admin.job-types.breakdown', $monthQuery)],
+            'repair'     => ['Repairs', 'settings', route('admin.job-types.repair', $monthQuery)],
+            'casual_job' => ['Casual Jobs', 'wrench', route('admin.job-types.casual-job', $monthQuery)],
+        ];
+        // small line under each block: what still needs attention, with its own link
+        $progressNote = fn (string $key): array => $key === 'ppm'
+            ? [$progress[$key]['unscheduled'], \Illuminate\Support\Str::plural('unit', $progress[$key]['unscheduled']) . ' not scheduled', route('admin.scheduling.index')]
+            : [$progress[$key]['open'], 'still open (all months)', route('admin.job-types.' . str_replace('_', '-', $key), ['status' => 'open'])];
+        $progressSegments = ['done' => 'Completed', 'active' => 'In progress', 'waiting' => 'Pending', 'overdue' => 'Overdue'];
+        $progressDone = array_sum(array_column($progress, 'done'));
+        $progressTotal = array_sum(array_column($progress, 'total'));
+        $inMonth = $monthStart->isSameMonth(now()) ? 'this month' : 'in ' . $monthStart->format('F');
+
         // trend line under each number: [text before, bold part, text after, good|bad|muted]
         $kpiCards = [
             [
                 'label' => 'Total Units', 'value' => number_format($kpi['units']), 'icon' => 'layers', 'color' => '#139A7B', 'hero' => true,
                 'url' => route('admin.contracts.index'),
-                'trend' => ['', '+' . $kpi['units_new'], 'this month', $kpi['units_new'] ? 'good' : 'muted'],
+                'trend' => ['', '+' . $kpi['units_new'], $inMonth, $kpi['units_new'] ? 'good' : 'muted'],
             ],
             [
-                'label' => 'Breakdowns', 'value' => $kpi['breakdowns'], 'icon' => 'activity', 'color' => '#6B57D2',
-                'url' => route('admin.job-types.breakdown', ['month' => $monthStart->month, 'year' => $monthStart->year]),
-                // more breakdowns = bad
-                'trend' => is_null($breakdownTrend)
-                    ? ['', '', 'recorded this month', 'muted']
-                    : ['', ($breakdownTrend > 0 ? '+' : ($breakdownTrend < 0 ? '-' : '')) . abs($breakdownTrend) . '%', 'vs last month', $breakdownTrend > 0 ? 'bad' : 'good'],
+                'label' => 'Total Projects', 'value' => number_format($kpi['projects']), 'icon' => 'building', 'color' => '#2E5AAC',
+                'url' => route('admin.contracts.index', ['view' => 'grid']),
+                'trend' => ['', number_format($kpi['locations']), \Illuminate\Support\Str::plural('location', $kpi['locations']), 'muted'],
             ],
             [
                 'label' => 'Shutdown Units', 'value' => $kpi['shutdown'], 'icon' => 'power', 'color' => '#D9484A',
                 'url' => route('admin.shutdown-units.index'),
-                'trend' => $kpi['shutdown'] > 0 ? ['', 'Action needed', 'view list', 'bad'] : ['', '', 'all units running', 'muted'],
+                'trend' => $kpi['shutdown'] > 0 ? ['', 'Action needed', '', 'bad'] : ['', '', 'all units running', 'muted'],
             ],
         ];
     @endphp
@@ -141,7 +155,6 @@
         html[data-bs-theme="dark"] .db { --db-card-bg: linear-gradient(160deg, #222224 0%, #1C1C1E 55%, #1A1A1C 100%);
               --db-art-a: #2B2B2E; --db-art-b: #1E1E20; --db-art-shadow: rgba(0,0,0,.6); }
         .db-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
-        @media (max-width: 767.98px) { .db-kpis { grid-template-columns: 1fr; } }
         .db-kpi { position: relative; overflow: hidden; isolation: isolate; display: block; padding: 18px 20px 16px; min-height: 150px;
             background: var(--db-card-bg); border: 1px solid var(--ui-border); border-radius: var(--db-radius); box-shadow: var(--ui-shadow-sm);
             color: var(--ui-text); text-decoration: none !important; transition: border-color .2s ease, box-shadow .2s ease; }
@@ -202,19 +215,69 @@
             background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.06)); border-color: rgba(255,255,255,.25); }
         .db-kpi:hover .db-kpi-icon { transform: rotate(-8deg) translateY(-4px); }
         .db-kpi:hover::before { transform: rotate(14deg) translateY(-2px); }
-        /* phones: one card per row — smaller art, more room for the meta line */
-        @media (max-width: 575.98px) {
-            .db-kpi { min-height: 132px; }
-            .db-kpi-icon { right: 18px; width: 62px; height: 74px; }
-            .db-kpi::before, .db-kpi::after { width: 62px; height: 74px; }
-            .db-kpi-trend { padding-right: 86px; }
-            .db-kpi-num { font-size: 32px; }
-        }
         /* narrow cards: drop the art so the label and trend keep their room */
-        @media (min-width: 768px) and (max-width: 1279.98px) {
+        @media (max-width: 1279.98px) {
             .db-kpi-icon, .db-kpi::before, .db-kpi::after { display: none; }
             .db-kpi-label, .db-kpi-trend { padding-right: 0; }
             .db-kpi { min-height: 0; }
+        }
+        /* phones: the same three, side by side */
+        @media (max-width: 575.98px) {
+            .db-kpis { gap: 8px; margin-bottom: 12px; }
+            .db-kpi { padding: 12px 10px; border-radius: 14px; }
+            .db-kpi-label { font-size: clamp(10px, 3vw, 12.5px); white-space: nowrap; letter-spacing: -.02em; }
+            .db-kpi-num { font-size: 26px; margin: 6px 0; }
+            .db-kpi-trend { font-family: inherit; font-size: clamp(10px, 2.9vw, 12px); letter-spacing: -.01em; line-height: 1.4; white-space: normal; }
+            .db-kpi-trend b, .db-kpi.hero .db-kpi-trend b { margin-right: 3px; padding: 0; background: none; }
+        }
+
+        /* ---------- work progress: four equal columns, one per job type ---------- */
+        .db-prog { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 -20px -20px; border-top: 1px solid var(--ui-border); }
+        .db-prog-item { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 20px 20px 0; transition: background-color .15s ease; }
+        .db-prog-item + .db-prog-item { border-left: 1px solid var(--ui-border); }
+        .db-prog-item:hover { background: color-mix(in srgb, var(--ui-text) 2%, transparent); }
+        .db-prog-item:first-child { border-bottom-left-radius: var(--db-radius); }
+        .db-prog-item:last-child { border-bottom-right-radius: var(--db-radius); }
+        .db-prog-name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--ui-text) !important; text-decoration: none !important; }
+        .db-prog-name::after { content: ""; position: absolute; inset: 0; } /* the whole column is the link */
+        .db-prog-name .ui-icon { color: var(--ui-muted); flex: none; }
+        .db-prog-name .ui-icon:last-child { margin-left: auto; }
+        .db-prog-fig { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0; white-space: nowrap; }
+        .db-prog-fig strong { font-size: 34px; font-weight: 500; letter-spacing: -.04em; line-height: 1; color: var(--ui-text); }
+        .db-prog-fig span { font-size: 13px; color: var(--ui-muted); }
+        .db-prog-fig span b { font-weight: 600; color: var(--ui-text); }
+        .db-prog-bar { display: flex; gap: 2px; height: 6px; border-radius: 99px; background: var(--db-track); overflow: hidden; }
+        .db-prog-bar i { display: block; min-width: 4px; }
+        .db-prog .s-done { background: var(--st-done); }
+        .db-prog .s-active { background: var(--st-active); }
+        .db-prog .s-waiting { background: var(--st-todo); }
+        .db-prog .s-overdue { background: var(--st-late); }
+        .db-prog-rows { display: grid; row-gap: 10px; margin: 16px 0 18px; }
+        .db-prog-rows div { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 20px; color: var(--ui-text-2); white-space: nowrap; }
+        .db-prog-rows i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+        .db-prog-rows b { margin-left: auto; font-weight: 600; color: var(--ui-text); }
+        .db-prog-rows .zero, .db-prog-rows .zero b { color: var(--ui-muted); font-weight: 400; }
+        .db-prog-rows .zero i { opacity: .45; }
+        /* footer line: same height and edge in every column */
+        .db-prog-note { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; height: 44px;
+            border-top: 1px solid var(--ui-border); font-size: 12.5px; color: var(--ui-muted) !important; text-decoration: none !important; white-space: nowrap; }
+        .db-prog-note b { font-weight: 600; color: var(--ui-text); }
+        a.db-prog-note:hover { color: var(--ui-text) !important; }
+        @media (max-width: 1199.98px) {
+            .db-prog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .db-prog-item:nth-child(3) { border-left: 0; border-bottom-left-radius: var(--db-radius); }
+            .db-prog-item:nth-child(n+3) { border-top: 1px solid var(--ui-border); }
+            .db-prog-item:first-child { border-bottom-left-radius: 0; }
+        }
+        @media (max-width: 575.98px) {
+            .db-prog { grid-template-columns: minmax(0, 1fr); }
+            .db-prog-item { padding-top: 16px; }
+            .db-prog-item + .db-prog-item { border-left: 0; border-top: 1px solid var(--ui-border); }
+            .db-prog-item:nth-child(3) { border-bottom-left-radius: 0; }
+            .db-prog-item:last-child { border-bottom-left-radius: var(--db-radius); }
+            .db-prog-fig strong { font-size: 30px; }
+            /* two by two keeps four job types short enough to scan */
+            .db-prog-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; margin: 14px 0; }
         }
 
         /* ---------- units by type: gauge ---------- */
@@ -346,10 +409,8 @@
         .db-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; }
         .db-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ui-text-2); white-space: nowrap; }
         .db-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-        .db-st-progress { color: var(--ui-green); }
-        .db-st-done::before { background: var(--ui-muted); }
-        .db-st-hold::before { background: var(--ui-blue); }
-        .db-st-pending { color: var(--ui-amber); }
+        .db-st-progress { color: var(--st-active); }
+        .db-st-pending { color: var(--ui-muted); }
         .db-st-leave::before { background: var(--ui-violet); }
         .db-row-link { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--ui-muted); }
         .db-row-link:hover { background: var(--ui-hover); color: var(--ui-text); }
@@ -379,7 +440,7 @@
             <div>
                 <div class="db-eyebrow">{{ now()->format('l, j F') }}</div>
                 <h3 class="db-greet">{{ $greeting }}, {{ \Illuminate\Support\Str::of($user->name)->before(' ') }}</h3>
-                <p class="db-greet-sub">Here's what's happening across your {{ number_format($kpi['projects']) }} live projects today.</p>
+                <p class="db-greet-sub">Here's what's happening across your {{ number_format($kpi['projects']) }} live {{ \Illuminate\Support\Str::plural('project', $kpi['projects']) }} today.</p>
             </div>
             <div class="db-tools">
                 <form method="GET" action="{{ route('dashboard') }}" class="db-month m-0">
@@ -410,6 +471,50 @@
                     <div class="db-kpi-trend {{ $tone }}">@if ($bold !== '')<b>{{ $bold }}</b>@endif{{ $post }}</div>
                 </a>
             @endforeach
+        </div>
+
+        {{-- Work progress --}}
+        <div class="db-card mb-3" style="height: auto;">
+            <div class="db-card-head">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <span class="db-chip"><x-ui-icon name="check-circle" size="16" /></span>
+                    <div class="min-w-0">
+                        <p class="db-card-title">Work Progress</p>
+                        <div class="db-card-sub"><span class="d-none d-sm-inline">Work scheduled in</span> {{ $monthStart->format('F Y') }}</div>
+                    </div>
+                </div>
+                <span class="db-total">{{ number_format($progressTotal) }} total<span class="d-none d-sm-inline">&nbsp;· {{ number_format($progressDone) }} done</span></span>
+            </div>
+            <div class="db-prog">
+                @foreach ($progressMeta as $key => [$label, $icon, $url])
+                    @php
+                        $p = $progress[$key];
+                        [$noteCount, $noteText, $noteUrl] = $progressNote($key);
+                    @endphp
+                    <div class="db-prog-item">
+                        <a href="{{ $url }}" class="db-prog-name"><x-ui-icon :name="$icon" size="16" /> {{ $label }} <x-ui-icon name="chevron-right" size="14" /></a>
+                        <div class="db-prog-fig">
+                            <strong>{{ number_format($p['total']) }}</strong>
+                            <span>@if ($p['total'])<b>{{ floor($p['done'] / $p['total'] * 100) }}%</b> done @else None {{ $inMonth }} @endif</span>
+                        </div>
+                        <div class="db-prog-bar">
+                            @foreach ($progressSegments as $segment => $segmentLabel)
+                                @if ($p[$segment])<i class="s-{{ $segment }}" style="flex: {{ $p[$segment] }} 1 0;"></i>@endif
+                            @endforeach
+                        </div>
+                        <div class="db-prog-rows">
+                            @foreach ($progressSegments as $segment => $segmentLabel)
+                                <div class="{{ $p[$segment] ? '' : 'zero' }}"><i class="s-{{ $segment }}"></i>{{ $segmentLabel }}<b>{{ number_format($p[$segment]) }}</b></div>
+                            @endforeach
+                        </div>
+                        @if ($noteCount)
+                            <a href="{{ $noteUrl }}" class="db-prog-note"><span><b>{{ number_format($noteCount) }}</b> {{ $noteText }}</span><x-ui-icon name="chevron-right" size="14" /></a>
+                        @else
+                            <span class="db-prog-note">{{ $key === 'ppm' ? 'All units scheduled' : 'Nothing left open' }}</span>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
         </div>
 
         {{-- Units by type · Units by engineer · Calendar --}}
@@ -555,7 +660,7 @@
                             <span class="db-chip"><x-ui-icon name="bar-chart" size="16" /></span>
                             <div class="min-w-0">
                                 <p class="db-card-title">Breakdown Summary</p>
-                                <div class="db-card-sub">Breakdowns per day in {{ $monthStart->format('F') }}</div>
+                                <div class="db-card-sub">Breakdowns per day in {{ $monthStart->format('F') }}@unless (is_null($breakdownTrend)) · {{ $breakdownTrend > 0 ? '+' : '' }}{{ $breakdownTrend }}% vs previous month @endunless</div>
                             </div>
                         </div>
                         <span class="db-total">Total {{ $breakdownSummary['total'] }}</span>

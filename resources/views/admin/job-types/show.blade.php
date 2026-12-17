@@ -4,13 +4,11 @@
     @include('layouts.partials.page-title', ['title' => 'Job Types', 'subtitle' => $label . ' Detail'])
 
     @php
-        $colorMap = ['breakdown' => '#D64545', 'repair' => '#F0730A', 'casual_job' => '#9B59B6'];
-        $color = $colorMap[$job->job_type] ?? '#8792a2';
     @endphp
 
     <style>
         .jt-detail-header {
-            background: {{ $color }};
+            background: linear-gradient(150deg, #25262E 0%, #16171C 100%);
             color: #fff;
             border-radius: 14px 14px 0 0;
             padding: 16px 20px;
@@ -42,22 +40,15 @@
             padding: 4px 14px;
             border-radius: 6px;
             font-size: 12px;
-            font-weight: 700;
-            color: #fff;
+            font-weight: 600;
+            color: color-mix(in srgb, var(--c) 35%, #fff);
+            background: color-mix(in srgb, var(--c) 38%, transparent);
+            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent);
         }
     </style>
 
     @php
-        $statusMap = [
-            'completed' => ['Completed', '#2E9E5B'],
-            'in_progress' => ['In Progress', '#17A2B8'],
-            'pending' => ['Pending', '#F0A202'],
-            'on_hold' => ['Work Saved', '#7A6FD0'],
-        ];
-        $isOverdue = in_array($job->status, ['pending', 'overdue']) && $job->scheduled_date->isPast();
-        [$statusLabel, $statusColor] = $isOverdue
-            ? ['Overdue', '#D64545']
-            : $statusMap[$job->status] ?? [ucfirst($job->status), '#8792a2'];
+        $st = \App\Support\JobStatus::of($job);
     @endphp
 
     <div class="row">
@@ -68,7 +59,7 @@
                         <h5 class="mb-0">{{ $label }}{{ $job->job_code ? ' — ' . $job->job_code : '' }}</h5>
                         <p class="mb-0 small" style="opacity:0.9;">{{ optional($job->contract)->project_name ?? '—' }}</p>
                     </div>
-                    <span class="jt-status-pill" style="background: rgba(255,255,255,0.25);">{{ $statusLabel }}</span>
+                    <span class="jt-status-pill {{ $st->class }}">{{ $st->label }}</span>
                 </div>
 
                 <div class="card-body">
@@ -110,7 +101,6 @@
                     {{-- Team: every technician on this job, each with their own times (own timesheet) --}}
                     @php
                         $teamRows = collect([$job])->concat($job->helpers);
-                        $teamStatus = ['completed' => ['Completed', '#2E9E5B'], 'in_progress' => ['In Progress', '#17A2B8'], 'on_hold' => ['Work Saved', '#7A6FD0'], 'pending' => ['Not Started', '#F0A202']];
                     @endphp
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <p class="jt-field-label mb-0">
@@ -136,7 +126,6 @@
                             </thead>
                             <tbody>
                                 @foreach ($teamRows as $row)
-                                    @php [$rowLabel, $rowColor] = $teamStatus[$row->status] ?? [ucfirst($row->status), '#8792a2']; @endphp
                                     <tr>
                                         <td class="fw-semibold">
                                             {{ optional($row->technician)->name ?? 'Unassigned' }}
@@ -145,7 +134,7 @@
                                         <td>{{ $row->check_in_time?->format('d M, h:i A') ?? '—' }}</td>
                                         <td>{{ $row->check_out_time?->format('d M, h:i A') ?? '—' }}</td>
                                         <td>{{ $row->check_in_time && $row->check_out_time ? number_format($row->check_in_time->diffInMinutes($row->check_out_time) / 60, 2) . 'h' : '—' }}</td>
-                                        <td><span class="badge" style="background:{{ $rowColor }};">{{ $rowLabel }}</span></td>
+                                        <td><x-job-status :job="$row" /></td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -295,27 +284,8 @@
                 </div>
             </div>
 
-            @if ($job->completion_photo)
-                <div class="card">
-                    <div class="card-header">
-                        <h6 class="card-title mb-0">Photo</h6>
-                    </div>
-                    <div class="card-body">
-                        <img src="{{ storage_asset($job->completion_photo) }}" class="img-fluid rounded">
-                    </div>
-                </div>
-            @endif
-
-            @if ($job->signature_path)
-                <div class="card">
-                    <div class="card-header">
-                        <h6 class="card-title mb-0">Signature</h6>
-                    </div>
-                    <div class="card-body">
-                        <img src="{{ storage_asset($job->signature_path) }}" class="img-fluid rounded"
-                            style="background:#f5f7fa;">
-                    </div>
-                </div>
+            @if ($job->start_photo || $job->completion_photo || $job->signature_path)
+                <x-job-proof :job="$job" />
             @endif
 
             @if (in_array($job->status, ['in_progress', 'on_hold'], true))

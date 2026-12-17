@@ -38,8 +38,8 @@ class ProfileController extends Controller
         if ($request->hasFile('image_path')) {
             $file = $request->file('image_path');
             $filename = time() . '_' . Str::slug($user->name) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('uploads/users'), $filename);
-            $user->image_path = 'uploads/users/' . $filename;
+            // resized to avatar size, metadata stripped (user_avatar() serves both this and older uploads/ photos)
+            $user->image_path = \App\Support\ImageOptimizer::store($file, 'users', $filename, \App\Support\ImageOptimizer::AVATAR);
         }
 
         $user->save();

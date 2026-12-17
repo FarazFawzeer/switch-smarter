@@ -78,8 +78,7 @@ class UserController extends Controller
         if ($request->hasFile('image_path')) {
             $file = $request->file('image_path');
             $filename = time() . '_' . Str::slug($request->name) . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('users', $filename, 'public');
-            $data['image_path'] = 'users/' . $filename;
+            $data['image_path'] = \App\Support\ImageOptimizer::store($file, 'users', $filename, \App\Support\ImageOptimizer::AVATAR);   // resized + metadata stripped (images only)
         }
 
         $user = User::create($data);

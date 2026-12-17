@@ -4,7 +4,6 @@
     @php
         $typeLabel = ['ppm' => 'PPM', 'casual_job' => 'Casual Job', 'repair' => 'Repair', 'breakdown' => 'Breakdown'];
         $typeIcon = ['ppm' => 'calendar', 'casual_job' => 'briefcase', 'repair' => 'wrench', 'breakdown' => 'alert'];
-        $statusTag = ['in_progress' => ['ongoing', 'Ongoing'], 'on_hold' => ['hold', 'Saved'], 'completed' => ['done', 'Done']];
         $todayLabel = now()->format('d M Y');
     @endphp
 
@@ -21,9 +20,9 @@
         </div>
         <div class="ta-list">
             @foreach ($dayJobs as $job)
-                @php [$tagClass, $tagText] = $statusTag[$job->status] ?? [null, null]; @endphp
-                <a href="{{ route('technician.activities.show', $job->id) }}" class="ta-item">
-                    <span class="ta-tl-icon"><x-ui-icon :name="$typeIcon[$job->job_type] ?? 'clipboard'" /></span>
+                @php $st = \App\Support\JobStatus::of($job); @endphp
+                <a href="{{ route('technician.activities.show', $job->id) }}" class="ta-item {{ $st->class }}">
+                    <span class="ta-tl-icon is-status"><x-ui-icon :name="$typeIcon[$job->job_type] ?? 'clipboard'" /></span>
                     <div class="ta-tl-main">
                         <div class="ta-tl-title">
                             {{ optional($job->unit)->identification_no ?? '—' }}
@@ -31,11 +30,7 @@
                         </div>
                         <div class="ta-tl-sub">{{ $typeLabel[$job->job_type] ?? ucfirst(str_replace('_', ' ', $job->job_type)) }}@if (optional($job->contract)->project_name) · {{ $job->contract->project_name }}@endif</div>
                     </div>
-                    @if ($tagClass)
-                        <span class="ta-tag is-{{ $tagClass }}">{{ $tagText }}</span>
-                    @else
-                        <span class="ta-item-chev"><x-ui-icon name="chevron-right" /></span>
-                    @endif
+                    <span class="ta-tag is-status">{{ $st->short }}</span>
                 </a>
             @endforeach
         </div>

@@ -1,20 +1,10 @@
 @extends('layouts.vertical', ['subtitle' => 'Timesheet Approval'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Timesheets', 'subtitle' => 'Approval', 'export' => true])
+    <x-page-head parent="Timesheets" title="Approval" sub="Each day is approved by the supervisor, then the engineer, then the final approver" :export="true" />
 
     <style>
         .ap-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
-        .ap-chain { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
-        .ap-chain-step { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; background: var(--ui-raised); color: var(--ui-muted); }
-        .ap-chain-step.active { background: var(--ui-accent); color: #fff; }
-        .ap-chain-arrow { color: var(--ui-faint); }
-
-        .ap-admin-banner {
-            background: #FFF8E6; border: 1px solid #F0D68A; border-radius: 10px; padding: 10px 16px;
-            font-size: 12px; color: #8a6116; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
-        }
-
         .ap-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
         .ap-table thead th {
             background: var(--ui-raised); color: var(--ui-text-2); font-weight: 700; padding: 10px 14px;
@@ -55,46 +45,15 @@
         .ap-detail-table td { padding: 7px 10px; border-bottom: 1px solid var(--ui-border); }
         .ap-bulk-bar { display: flex; align-items: center; gap: 10px; }
         .ap-bulk-bar .btn { white-space: nowrap; }
-        .ap-admin-banner > iconify-icon { flex: none; margin-top: 1px; }
 
         /* phones: the chain as an even 3-step bar, the card header on two tidy rows */
         @media (max-width: 575.98px) {
-            .ap-admin-banner { align-items: flex-start; font-size: 12.5px; line-height: 1.5; }
-            .ap-chain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px;
-                background: var(--ui-raised); }
-            .ap-chain-arrow { display: none; }
-            .ap-chain-step { justify-content: center; padding: 8px 4px; border-radius: 10px; background: transparent; font-size: 12px;
-                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-            .ap-chain-step iconify-icon { display: none; }
             .ap-card .card-header { flex-wrap: wrap; gap: 10px; }
             .ap-card .card-header .card-title { flex: 1 1 100%; }
             .ap-card .ap-scope { display: block; margin-top: 2px; }
             .ap-bulk-bar { flex: 1 1 100%; justify-content: space-between; }
         }
     </style>
-
-    {{-- Admin testing banner --}}
-    @if($isAdminOverride)
-        <div class="ap-admin-banner">
-            <iconify-icon icon="solar:shield-user-outline" style="font-size:16px;"></iconify-icon>
-            <span>You're viewing this as <strong>{{ $user->type }}</strong> — the final approval authority in this system (no separate Manager role exists). Use "View as" below to test each stage of the chain.</span>
-        </div>
-    @endif
-
-    {{-- Approval chain visual --}}
-    <div class="ap-chain">
-        <div class="ap-chain-step {{ $stage === 'supervisor' ? 'active' : '' }}">
-            <iconify-icon icon="solar:user-check-outline"></iconify-icon> Supervisor
-        </div>
-        <span class="ap-chain-arrow">→</span>
-        <div class="ap-chain-step {{ $stage === 'engineer' ? 'active' : '' }}">
-            <iconify-icon icon="solar:settings-outline"></iconify-icon> Engineer
-        </div>
-        <span class="ap-chain-arrow">→</span>
-        <div class="ap-chain-step {{ $stage === 'manager' ? 'active' : '' }}">
-            <iconify-icon icon="solar:crown-outline"></iconify-icon> {{ $isAdminOverride ? $user->type : 'Final Approval' }}
-        </div>
-    </div>
 
     {{-- Approval stage selection; the table filters (technician, month, status) live in the column headings --}}
     @php
@@ -107,46 +66,32 @@
             'manager_approved' => 'Fully Approved',
             'rejected' => 'Rejected',
         ];
-        $showStageCard = $isAdminOverride || in_array($stage, ['engineer', 'supervisor']);
     @endphp
-    <div class="card ap-card mb-3 {{ $showStageCard ? '' : 'd-none' }}">
-        <div class="card-body py-2">
-            <form method="GET" action="{{ route('admin.timesheet-approval.index') }}" id="filterForm" class="row g-2 align-items-end">
-
-                @if($isAdminOverride)
-                    <div class="col-auto">
-                        <label class="form-label small mb-1">View as</label>
-                        <select name="view_as" class="form-select form-select-sm filter-auto" style="width: 150px;">
-                            <option value="supervisor" {{ $stage === 'supervisor' ? 'selected' : '' }}>Supervisor</option>
-                            <option value="engineer" {{ $stage === 'engineer' ? 'selected' : '' }}>Engineer</option>
-                            <option value="manager" {{ $stage === 'manager' ? 'selected' : '' }}>{{ $user->type }} (Final)</option>
-                        </select>
-                    </div>
+    <div class="ss-bar ap-bar">
+        <div class="ap-chain">
+            @foreach (['supervisor' => ['Supervisor', 'user-check'], 'engineer' => ['Engineer', 'settings'], 'manager' => [$isAdminOverride ? $user->type : 'Final Approval', 'shield']] as $key => [$name, $icon])
+                @if ($isAdminOverride)
+                    <a href="{{ route('admin.timesheet-approval.index', ['view_as' => $key]) }}" class="ap-chain-step {{ $stage === $key ? 'active' : '' }}" title="See the {{ $name }} step"><x-ui-icon :name="$icon" size="15" /> {{ $name }}</a>
+                @else
+                    <span class="ap-chain-step {{ $stage === $key ? 'active' : '' }}"><x-ui-icon :name="$icon" size="15" /> {{ $name }}</span>
                 @endif
-
-                @if($stage === 'engineer')
-                    <div class="col-auto">
-                        <label class="form-label small mb-1">Supervisor</label>
-                        <select name="supervisor_id" class="form-select form-select-sm filter-auto" style="width: 190px;">
-                            <option value="">Select Supervisor</option>
-                            @foreach($supervisors as $supervisor)
-                                <option value="{{ $supervisor->id }}" {{ request('supervisor_id') == $supervisor->id ? 'selected' : '' }}>
-                                    {{ $supervisor->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                @elseif($stage === 'supervisor' && !$isAdminOverride)
-                    <div class="col-auto">
-                        <label class="form-label small mb-1">Engineer</label>
-                        <input type="text" class="form-control form-control-sm" style="width: 190px;"
-                            value="{{ optional($engineers->first())->name ?? 'Not assigned' }}" disabled>
-                    </div>
-                @endif
-
-                @if(request('sort'))<input type="hidden" name="sort" value="{{ request('sort') }}">@endif
-            </form>
+                @unless ($loop->last)<x-ui-icon name="chevron-right" size="14" class="ap-chain-arrow" />@endunless
+            @endforeach
         </div>
+        <form method="GET" action="{{ route('admin.timesheet-approval.index') }}" id="filterForm" class="ap-stage-form">
+            @if ($isAdminOverride)<input type="hidden" name="view_as" value="{{ $stage }}">@endif
+            @if ($stage === 'engineer')
+                <select name="supervisor_id" class="form-select form-select-sm filter-auto" aria-label="Supervisor">
+                    <option value="">Select Supervisor</option>
+                    @foreach ($supervisors as $supervisor)
+                        <option value="{{ $supervisor->id }}" @selected(request('supervisor_id') == $supervisor->id)>{{ $supervisor->name }}</option>
+                    @endforeach
+                </select>
+            @elseif ($stage === 'supervisor' && ! $isAdminOverride)
+                <span class="text-muted small">Engineer: <strong>{{ optional($engineers->first())->name ?? 'Not assigned' }}</strong></span>
+            @endif
+            @if (request('sort'))<input type="hidden" name="sort" value="{{ request('sort') }}">@endif
+        </form>
     </div>
 
     <x-active-filters :filters="[

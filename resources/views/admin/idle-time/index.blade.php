@@ -1,15 +1,22 @@
 @extends('layouts.vertical', ['subtitle' => 'Idle / Travel Time'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Timesheets', 'subtitle' => 'Idle / Travel Time', 'export' => true])
+    <x-page-head parent="Timesheets" title="Idle / Travel Time" :sub="$date->format('l, d F Y')" :export="true">
+        @if (! $date->isToday())
+            <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.idle-time.index') }}">Today</a>
+        @endif
+        <div class="ss-month">
+            <a class="ss-month-step" href="{{ request()->fullUrlWithQuery(['date' => $date->copy()->subDay()->toDateString()]) }}" aria-label="Previous day" title="Previous day"><x-ui-icon name="chevron-left" size="16" stroke="2.2" /></a>
+            <input type="date" aria-label="Day" value="{{ $date->toDateString() }}" max="{{ today()->toDateString() }}"
+                onchange="if (!this.value) return; const f=document.getElementById('filterForm'); f.date.value=this.value; f.submit();">
+            <a class="ss-month-step {{ $date->isToday() ? 'disabled' : '' }}" @if (! $date->isToday()) href="{{ request()->fullUrlWithQuery(['date' => $date->copy()->addDay()->toDateString()]) }}" @endif aria-label="Next day" title="Next day"><x-ui-icon name="chevron-right" size="16" stroke="2.2" /></a>
+        </div>
+    </x-page-head>
 
     @php $fmt = fn($m) => \App\Services\IdleTimeCalculator::format((int) $m); @endphp
 
     <style>
         .it-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
-        .it-stat { border-radius: 12px; background: var(--ss-surface-2, #F5F7FA); border: 1px solid var(--ss-border, var(--ui-border)); padding: 12px 16px; }
-        .it-stat .lbl { font-size: 12px; color: var(--ss-text-2, #56606f); font-weight: 600; }
-        .it-stat .num { font-size: 22px; font-weight: 800; color: var(--ss-text, #16233b); }
         .it-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
         .it-table thead th { background: var(--ss-surface-2, #F5F7FA); color: var(--ss-text-2, #56606f); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--ss-border, var(--ui-border)); white-space: nowrap; }
         .it-table tbody td { padding: 11px 12px; border-bottom: 1px solid var(--ss-border, var(--ui-border)); vertical-align: top; }
@@ -25,29 +32,18 @@
         <input type="hidden" name="date" value="{{ $date->toDateString() }}">
     </form>
 
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <a class="btn btn-sm btn-outline-secondary" href="{{ request()->fullUrlWithQuery(['date' => $date->copy()->subDay()->toDateString()]) }}"><x-ui-icon name="chevron-left" size="14" /></a>
-        <input type="date" class="form-control form-control-sm" style="width: 160px;" value="{{ $date->toDateString() }}" max="{{ today()->toDateString() }}"
-            onchange="const f=document.getElementById('filterForm'); f.date.value=this.value; f.submit();">
-        @if (! $date->isToday())
-            <a class="btn btn-sm btn-outline-secondary" href="{{ request()->fullUrlWithQuery(['date' => $date->copy()->addDay()->toDateString()]) }}"><x-ui-icon name="chevron-right" size="14" /></a>
-            <a class="btn btn-sm btn-link" href="{{ route('admin.idle-time.index') }}">Today</a>
-        @endif
-        <span class="text-muted small ms-2">{{ $date->format('l, d M Y') }}</span>
-    </div>
-
     <x-active-filters :filters="['technician' => 'Technician']" :keep="['date']" />
 
-    <div class="row g-2 mb-3">
-        <div class="col-6 col-md-3"><div class="it-stat"><div class="lbl">Technicians worked</div><div class="num">{{ $totals['technicians'] }}</div></div></div>
-        <div class="col-6 col-md-3"><div class="it-stat"><div class="lbl">Working time</div><div class="num">{{ $fmt($totals['worked']) }}</div></div></div>
-        <div class="col-6 col-md-3"><div class="it-stat"><div class="lbl">Idle / travel time</div><div class="num" style="color:#B26D00;">{{ $fmt($totals['idle']) }}</div></div></div>
-        <div class="col-6 col-md-3"><div class="it-stat"><div class="lbl">On leave</div><div class="num" style="color:#7A6FD0;">{{ $totals['on_leave'] }}</div></div></div>
-    </div>
+    <x-stats :items="[
+        ['label' => 'Technicians', 'value' => $totals['technicians'], 'icon' => 'users', 'tone' => 'accent'],
+        ['label' => 'Working time', 'value' => $fmt($totals['worked']), 'icon' => 'clock', 'tone' => 'green'],
+        ['label' => 'Idle / travel', 'value' => $fmt($totals['idle']), 'icon' => 'truck', 'tone' => 'amber'],
+        ['label' => 'On leave', 'value' => $totals['on_leave'], 'icon' => 'calendar', 'tone' => 'violet'],
+    ]" />
 
-    <div class="alert alert-light border small mb-3">
-        Idle / travel time is the time <strong>between</strong> one job and the next. Example: job 8:00–10:00 AM, next job 12:00–2:00 PM → <strong>2h</strong> idle / travel.
-        Time before the first job and after the last job is not counted. Technicians on approved leave are never counted as working or idle.
+    <div class="ss-note"><x-ui-icon name="info" size="16" />
+        <span>Idle / travel time is the time <strong>between</strong> one job and the next. Example: job 8:00–10:00 AM, next job 12:00–2:00 PM = <strong>2h</strong>.
+        Time before the first job and after the last job is not counted. Technicians on approved leave are never counted.</span>
     </div>
 
     <div class="card it-card">
@@ -91,7 +87,7 @@
                                 @endif
                                 @foreach ($row['job_list'] as $job)
                                     <span class="it-job" title="{{ optional($job->contract)->project_name }}">
-                                        {{ $job->job_code ?? strtoupper($job->job_type) }} · {{ $job->check_in_time->format('h:i') }}–{{ $job->check_out_time?->format('h:i A') ?? 'now' }}
+                                        {{ $job->displayCode() ?? ['ppm' => 'PPM', 'breakdown' => 'Breakdown', 'repair' => 'Repair', 'casual_job' => 'Casual job'][$job->job_type] ?? $job->job_type }} · {{ $job->check_in_time->format('h:i') }}–{{ $job->check_out_time?->format('h:i A') ?? 'now' }}
                                     </span>
                                 @endforeach
                             </td>

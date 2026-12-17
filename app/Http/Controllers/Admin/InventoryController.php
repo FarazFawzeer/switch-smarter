@@ -311,8 +311,12 @@ class InventoryController extends Controller
 
         $byProject = (clone $issued)->whereNotNull('contract_id')
             ->selectRaw('contract_id, SUM(-quantity * COALESCE(unit_cost, 0)) as cost, COUNT(DISTINCT material_request_id) as requests')
-            ->groupBy('contract_id')->orderByDesc('cost')->limit(10)->get();
+            ->groupBy('contract_id')->get();
         $projectNames = Contract::whereIn('id', $byProject->pluck('contract_id'))->pluck('project_name', 'id');
+        // every tower / building is its own contract row: add them up into one line per project
+        $byProject = $byProject->groupBy(fn ($r) => trim($projectNames[$r->contract_id] ?? '') ?: 'Project #' . $r->contract_id)
+            ->map(fn ($rows, $name) => (object) ['name' => $name, 'cost' => $rows->sum('cost'), 'requests' => $rows->sum('requests')])
+            ->sortByDesc('cost')->take(10)->values();
 
         $topItems = (clone $issued)
             ->selectRaw('inventory_item_id, SUM(-quantity) as qty, SUM(-quantity * COALESCE(unit_cost, 0)) as cost')
@@ -333,7 +337,7 @@ class InventoryController extends Controller
             'low'        => InventoryItem::lowStock()->count(),
         ];
 
-        return view('admin.stores.analytics', compact('months', 'trend', 'byProject', 'projectNames', 'topItems', 'itemNames', 'lowStock', 'byCategory', 'summary', 'from'));
+        return view('admin.stores.analytics', compact('months', 'trend', 'byProject', 'topItems', 'itemNames', 'lowStock', 'byCategory', 'summary', 'from'));
     }
 
     private function validated(Request $request, ?InventoryItem $item = null): array

@@ -94,8 +94,7 @@
                 </div>
 
                 @if ($job->completion_photo)
-                    <img src="{{ storage_asset($job->completion_photo) }}" class="img-fluid rounded mb-3"
-                        alt="Completion photo">
+                    <x-photo-set :photos="$job->completionPhotoList()" alt="Completion photo" class="mb-3" />
                 @endif
 
                 @if ($job->work_notes)

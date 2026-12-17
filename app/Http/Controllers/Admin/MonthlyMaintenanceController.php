@@ -109,6 +109,8 @@ class MonthlyMaintenanceController extends Controller
                 $query->whereIn('status', ['pending', 'overdue'])->whereDate('scheduled_date', '<', now()->toDateString());
             } elseif ($status === 'pending') {
                 $query->where('status', 'pending')->whereDate('scheduled_date', '>=', now()->toDateString());
+            } elseif ($status === 'in_progress') {
+                $query->whereIn('status', ['in_progress', 'on_hold']); // same as the In Progress figure: saved work is still open
             } else {
                 $query->where('status', $status);
             }

@@ -1,7 +1,13 @@
 @extends('layouts.vertical', ['subtitle' => 'Material Requests'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Material Requests', 'export' => true])
+    <x-page-head parent="Stores" title="Material Requests" sub="Parts requested for jobs, from approval to hand-over" :export="true">
+        @if ($canRequest)
+            <x-slot:action>
+                <a href="{{ route('admin.stores.requests.create') }}" class="btn btn-sm btn-primary"><x-ui-icon name="plus" size="15" stroke="2.2" /> New Material Request</a>
+            </x-slot:action>
+        @endif
+    </x-page-head>
     @include('admin.stores._styles')
 
     @php
@@ -9,7 +15,7 @@
     @endphp
 
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="ss-bar">
         <div class="st-tabs">
             @foreach ($tabs as $key => $label)
                 <a href="{{ request()->fullUrlWithQuery(['status' => $key, 'page' => null]) }}" class="{{ $status === $key ? 'active' : '' }}">
@@ -18,9 +24,6 @@
                 </a>
             @endforeach
         </div>
-        @if ($canRequest)
-            <a href="{{ route('admin.stores.requests.create') }}" class="btn btn-primary btn-sm"><x-ui-icon name="plus" size="15" /> New Material Request</a>
-        @endif
     </div>
 
     <form method="GET" action="{{ route('admin.stores.requests.index') }}" id="filterForm">

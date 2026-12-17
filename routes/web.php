@@ -172,7 +172,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'not.technician', 'n
 
 Route::prefix('technician')->name('technician.')->middleware(['auth', 'only.technician', 'no.cache'])->group(function () {
     Route::get('/jobs', [TechnicianJobController::class, 'index'])->name('jobs.index');
-    Route::get('/jobs/{job}', [TechnicianJobController::class, 'show'])->name('jobs.show');
+    Route::redirect('/jobs/{job}', '/technician/activities/{job}')->name('jobs.show');   // old address → the job's page
     Route::post('/jobs/{job}/check-in', [TechnicianJobController::class, 'checkIn'])->name('jobs.check-in');
     Route::post('/jobs/{job}/complete', [TechnicianJobController::class, 'complete'])->name('jobs.complete');
     Route::get('/timesheet', [TechnicianJobController::class, 'timesheet'])->name('timesheet');

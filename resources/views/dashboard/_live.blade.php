@@ -1,22 +1,17 @@
 {{-- Live Maintenance Activity — today's work. Re-rendered every minute via admin.dashboard.live --}}
 @php
+    // job types are plain: on this panel colour always means status
     $typeMeta = [
-        'ppm'        => ['PPM', '#2E5AAC', 'clipboard'],
-        'breakdown'  => ['Breakdown', '#D64545', 'alert'],
-        'repair'     => ['Repair', '#7B4FD6', 'settings'],
-        'casual_job' => ['Casual Job', '#E08A00', 'wrench'],
-    ];
-    $statusMeta = [
-        'in_progress' => ['In Progress', 'db-st-progress'],
-        'on_hold'     => ['Work Saved', 'db-st-hold'],
-        'pending'     => ['Not Started', 'db-st-pending'],
-        'completed'   => ['Completed', 'db-st-done'],
+        'ppm'        => ['PPM', 'var(--ui-text-2)', 'clipboard'],
+        'breakdown'  => ['Breakdown', 'var(--ui-text-2)', 'alert'],
+        'repair'     => ['Repair', 'var(--ui-text-2)', 'settings'],
+        'casual_job' => ['Casual Job', 'var(--ui-text-2)', 'wrench'],
     ];
 @endphp
 
 <div class="db-live-stats">
     <div>
-        <div class="db-live-label"><span class="db-dot" style="background: var(--ui-green);"></span> Active</div>
+        <div class="db-live-label"><span class="db-dot" style="background: var(--st-active);"></span> Active</div>
         <div class="db-live-num">{{ $live['active'] }}</div>
     </div>
     <div>
@@ -55,7 +50,6 @@
             @foreach ($live['jobs'] as $job)
                 @php
                     [$typeLabel, $typeColor, $typeIcon] = $typeMeta[$job->job_type] ?? [ucfirst($job->job_type), '#8792a2', 'clipboard'];
-                    [$statusLabel, $statusClass] = $statusMeta[$job->status] ?? [ucfirst($job->status), 'db-st-pending'];
                     $end = $job->check_out_time ?? now();
                     $minutes = $job->check_in_time ? (int) $job->check_in_time->diffInMinutes($end) : null;
                     $detailUrl = in_array($job->job_type, ['breakdown', 'repair', 'casual_job'])
@@ -75,14 +69,14 @@
                             </div>
                         </div>
                     </td>
-                    <td><span class="db-type-pill ui-tint" style="--c: {{ $typeColor }};">{{ $typeLabel }}</span></td>
+                    <td>{{ $typeLabel }}</td>
                     <td>
                         <div class="d-flex align-items-center gap-2">
                             <img src="{{ user_avatar(optional($job->technician)->image_path, optional($job->technician)->name) }}" class="db-avatar" alt="">
                             <span>{{ optional($job->technician)->name ?? 'Unassigned' }}</span>
                         </div>
                     </td>
-                    <td><span class="db-status {{ $statusClass }}">{{ $statusLabel }}</span></td>
+                    <td><x-job-status :job="$job" /></td>
                     <td class="text-nowrap">{{ $job->check_in_time?->format('h:i A') ?? '—' }}</td>
                     <td class="text-nowrap">{{ $minutes === null ? '—' : intdiv($minutes, 60) . 'h ' . ($minutes % 60) . 'm' }}</td>
                     <td class="text-end"><a href="{{ $detailUrl }}" class="db-row-link" aria-label="Open job"><x-ui-icon name="chevron-right" size="18" /></a></td>

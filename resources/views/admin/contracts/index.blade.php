@@ -30,6 +30,10 @@
     @endphp
 
     <style>
+        @media (max-width: 575.98px) {
+            html .ct-stat-card .card-body > div > .small.text-muted { white-space: normal !important; overflow: visible !important; line-height: 1.25; }
+        }
+
         .ct-stat-card {
             border: none;
             border-radius: 12px;
@@ -301,7 +305,7 @@
                             <iconify-icon icon="solar:buildings-outline"></iconify-icon>
                         </div>
                         <div>
-                            <div class="fw-bold" style="font-size:20px; color:#16233b;">{{ $contracts->total() }}</div>
+                            <div class="fw-bold" style="font-size:20px; color:#16233b;">{{ number_format($projectCount) }}</div>
                             <div class="small text-muted">Total Projects</div>
                         </div>
                     </div>
@@ -315,8 +319,8 @@
                         </div>
                         <div>
                             <div class="fw-bold" style="font-size:20px; color:#16233b;">
-                                {{ $contracts->where('status', 'active')->count() }}</div>
-                            <div class="small text-muted">Active</div>
+                                {{ $statusCounts['active'] ?? 0 }}</div>
+                            <div class="small text-muted">Active Locations</div>
                         </div>
                     </div>
                 </div>
@@ -329,8 +333,8 @@
                         </div>
                         <div>
                             <div class="fw-bold" style="font-size:20px; color:#16233b;">
-                                {{ $contracts->where('status', 'expired')->count() }}</div>
-                            <div class="small text-muted">Expired</div>
+                                {{ $statusCounts['expired'] ?? 0 }}</div>
+                            <div class="small text-muted">Expired Locations</div>
                         </div>
                     </div>
                 </div>
@@ -343,8 +347,8 @@
                         </div>
                         <div>
                             <div class="fw-bold" style="font-size:20px; color:#16233b;">
-                                {{ $contracts->where('status', 'cancelled')->count() }}</div>
-                            <div class="small text-muted">Cancelled</div>
+                                {{ $statusCounts['cancelled'] ?? 0 }}</div>
+                            <div class="small text-muted">Cancelled Locations</div>
                         </div>
                     </div>
                 </div>

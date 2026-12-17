@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Operations dashboard (Revision 7). Counts use MAIN jobs only, so a breakdown attended
@@ -40,8 +41,10 @@ class DashboardController extends Controller
         // a deleted bulk upload) used to be counted, so "Total Projects" could exceed "Total Units".
         $projects = Contract::whereIn('id', $contractIds)->where('status', 'active')->whereHas('elevatorUnits');
         $kpi = [
-            'projects'          => (clone $projects)->count(),
-            'projects_new'      => (clone $projects)->whereBetween('created_at', [$monthStart, $monthEnd])->count(),
+            // One project has many contract rows, one per tower / building (UDC THE PEARL has 120),
+            // so projects are counted by name and the rows are its locations.
+            'projects'          => (clone $projects)->distinct()->count(DB::raw('TRIM(project_name)')),
+            'locations'         => (clone $projects)->count(),
             'units'             => $units()->count(),
             'units_new'         => $units()->whereBetween('created_at', [$monthStart, $monthEnd])->count(),
             // Breakdown: recorded during the selected month
@@ -49,12 +52,10 @@ class DashboardController extends Controller
             'breakdowns_prev'   => $jobs()->where('job_type', 'breakdown')->whereBetween('scheduled_date', [$prevStart, $prevEnd])->count(),
             // Shutdown: elevators shut down right now and still open
             'shutdown'          => $units()->where('operational_status', 'shutdown')->count(),
-            // Casual jobs: pending / in progress / awaiting completion (open now)
-            'casual_open'       => $jobs()->where('job_type', 'casual_job')->whereIn('status', ['pending', 'in_progress', 'on_hold'])->count(),
-            // Repairs: completed during the selected month
-            'repairs_done'      => $jobs()->where('job_type', 'repair')->where('status', 'completed')->whereBetween('completed_at', [$monthStart, $monthEnd])->count(),
-            'repairs_done_prev' => $jobs()->where('job_type', 'repair')->where('status', 'completed')->whereBetween('completed_at', [$prevStart, $prevEnd])->count(),
         ];
+
+        // ---------- Work progress: the month's scheduled work, by job type ----------
+        $progress = $this->workProgress($jobs, $monthStart, $monthEnd, $contractIds);
 
         // ---------- Total units by equipment type ----------
         $unitTypes = $units()->selectRaw("COALESCE(NULLIF(unit_type, ''), 'Other') as type, COUNT(*) as total")
@@ -90,7 +91,7 @@ class DashboardController extends Controller
             ->mapWithKeys(fn ($d) => [$d->format('Y-m') => $d->format('F Y')]);
 
         return view('index', compact(
-            'kpi', 'unitTypes', 'unitsByEngineer', 'breakdownSummary', 'calendar', 'live',
+            'kpi', 'progress', 'unitTypes', 'unitsByEngineer', 'breakdownSummary', 'calendar', 'live',
             'greeting', 'monthStart', 'monthOptions', 'user'
         ));
     }
@@ -155,6 +156,47 @@ class DashboardController extends Controller
             : now()->startOfMonth();
 
         return [$start, $start->copy()->endOfMonth()];
+    }
+
+    /**
+     * Done / in progress / not started / overdue for each job type, for work scheduled in the month.
+     * Same rules as the list pages each block links to (PPM is counted per unit there), so the
+     * figures always agree.
+     */
+    private function workProgress(callable $jobs, Carbon $monthStart, Carbon $monthEnd, Collection $contractIds): array
+    {
+        $today = now()->toDateString();
+        $count = function (string $type, string $key) use ($jobs, $monthStart, $monthEnd, $today): array {
+            $when = fn (string $condition) => "COUNT(DISTINCT CASE WHEN {$condition} THEN {$key} END)";
+            $row = $jobs()->where('job_type', $type)
+                ->whereNotNull($key)
+                ->whereBetween('scheduled_date', [$monthStart, $monthEnd])
+                ->selectRaw($when("status = 'completed'") . ' as done, '
+                    . $when("status IN ('in_progress','on_hold')") . ' as active, '
+                    . $when("status = 'pending' AND scheduled_date >= ?") . ' as waiting, '
+                    . $when("status IN ('pending','overdue') AND scheduled_date < ?") . " as overdue, COUNT(DISTINCT {$key}) as scheduled", [$today, $today])
+                ->first();
+
+            $counts = ['done' => (int) $row->done, 'active' => (int) $row->active, 'waiting' => (int) $row->waiting, 'overdue' => (int) $row->overdue];
+
+            return $counts + [
+                'total'     => array_sum($counts),
+                'scheduled' => (int) $row->scheduled,
+                // still open whatever the month, so old unfinished work is never hidden
+                'open'      => $type === 'ppm' ? 0 : $jobs()->where('job_type', $type)->whereIn('status', JobRecord::OPEN_STATUSES)->count(),
+            ];
+        };
+
+        $ppm = $count('ppm', 'elevator_unit_id');
+        $activeUnits = ElevatorUnit::whereIn('contract_id', $contractIds)->whereHas('contract', fn ($q) => $q->where('status', 'active'))->count();
+        $ppm['unscheduled'] = max(0, $activeUnits - $ppm['scheduled']);
+
+        return [
+            'ppm'        => $ppm,
+            'breakdown'  => $count('breakdown', 'id'),
+            'repair'     => $count('repair', 'id'),
+            'casual_job' => $count('casual_job', 'id'),
+        ];
     }
 
     private function breakdownSummary(callable $jobs, Carbon $monthStart, Carbon $monthEnd): array

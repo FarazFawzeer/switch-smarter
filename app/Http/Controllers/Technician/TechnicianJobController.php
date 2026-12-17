@@ -6,18 +6,21 @@ use App\Http\Controllers\Controller;
 use App\Models\ElevatorUnit;
 use App\Models\JobRecord;
 use App\Models\TechnicianAttendance;
+use App\Support\JobStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class TechnicianJobController extends Controller
 {
     private const COMPLETION_RADIUS_METERS = 200;
+    private const MAX_EXTRA_PHOTOS = 5;   // completion: 1 required photo + up to 5 more
 
-    /** Statuses the Jobs page can be filtered by (same four as the dashboard tiles). */
-    public const LIST_STATUSES = ['pending', 'in_progress', 'completed', 'on_hold'];
+    /** Statuses the Jobs page can be filtered by (same as the home screen; Overdue is the late part of To do). */
+    public const LIST_STATUSES = ['pending', 'overdue', 'in_progress', 'completed', 'on_hold'];
 
     public const BREAKDOWN_CAUSES = [
         'Maintenance adjustment',
@@ -42,7 +45,7 @@ class TechnicianJobController extends Controller
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()])
             ->get();
 
-        $pendingCount = $thisMonthJobs->where('status', 'pending')->count();
+        $pendingCount = $thisMonthJobs->whereIn('status', ['pending', 'overdue'])->count();   // to do, overdue included
         $inProgressCount = $thisMonthJobs->where('status', 'in_progress')->count();
         $completedCount = $thisMonthJobs->where('status', 'completed')->count();
         $onHoldCount = $thisMonthJobs->where('status', 'on_hold')->count();
@@ -79,7 +82,11 @@ class TechnicianJobController extends Controller
         // Status tab, opened from the Job Overview tiles on the dashboard
         $status = $request->input('status');
         if (in_array($status, self::LIST_STATUSES, true)) {
-            $query->where('status', $status);
+            match ($status) {
+                'pending' => $query->whereIn('status', ['pending', 'overdue']),   // to do: overdue included, like the home screen
+                'overdue' => $query->whereIn('status', ['pending', 'overdue'])->whereDate('scheduled_date', '<', today()),
+                default   => $query->where('status', $status),
+            };
         }
 
         if ($request->filled('unit_search')) {
@@ -124,7 +131,8 @@ class TechnicianJobController extends Controller
             'id'      => $job->id,
             'unit_id' => optional($job->unit)->identification_no ?? '—',
             'project' => optional($job->contract)->project_name ?? 'Unknown project',
-            'status'  => $job->status,
+            'status'  => JobStatus::of($job)->short,
+            'class'   => JobStatus::of($job)->class,
             'url'     => route('technician.activities.show', $job->id),
         ]);
 
@@ -208,7 +216,7 @@ class TechnicianJobController extends Controller
                 ->limit(10)
                 ->get();
 
-            $statusLabels = ['pending' => 'Not started', 'in_progress' => 'Ongoing', 'on_hold' => 'Saved draft', 'completed' => 'Completed'];
+            $statusLabels = ['pending' => 'Not started', 'in_progress' => 'In progress', 'on_hold' => 'Saved draft', 'completed' => 'Completed'];
 
             $existing->load('parent:id,job_code');
 
@@ -488,7 +496,7 @@ class TechnicianJobController extends Controller
 
         $file = $request->file('start_photo');
         $filename = time() . '_' . Str::random(6) . '.' . $file->getClientOriginalExtension();
-        $file->storeAs('job-starts', $filename, 'public');
+        $startPath = \App\Support\ImageOptimizer::store($file, 'job-starts', $filename);
 
         $now = now();
 
@@ -496,7 +504,7 @@ class TechnicianJobController extends Controller
             'check_in_time' => $now,
             'check_in_lat'  => $request->input('latitude'),
             'check_in_lng'  => $request->input('longitude'),
-            'start_photo'   => 'job-starts/' . $filename,
+            'start_photo'   => $startPath,
             'status'        => 'in_progress',
         ]);
 
@@ -562,12 +570,17 @@ class TechnicianJobController extends Controller
 
         $rules = array_merge($this->activityValidationRules($job->job_type, (bool) $job->parent_job_id), [
             'completion_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'extra_photos'     => ['nullable', 'array', 'max:' . self::MAX_EXTRA_PHOTOS],
+            'extra_photos.*'   => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'signature'        => ['required', 'string', 'regex:#^data:image/png;base64,[A-Za-z0-9+/=]+$#', 'max:2000000'],
             'latitude'         => ['required', 'numeric', 'between:-90,90'],
             'longitude'        => ['required', 'numeric', 'between:-180,180'],
         ]);
 
-        $validator = Validator::make($request->all(), $rules);
+        $validator = Validator::make($request->all(), $rules, [
+            'extra_photos.max' => 'You can add up to ' . (self::MAX_EXTRA_PHOTOS + 1) . ' photos.',
+            'extra_photos.*.image' => 'One of the photos is not a valid image. Please remove it and take it again.',
+        ]);
 
         if ($validator->fails()) {
             return response()->json(['success' => false, 'errors' => $validator->errors()], 422);
@@ -603,7 +616,16 @@ class TechnicianJobController extends Controller
 
         $file = $request->file('completion_photo');
         $photoFilename = time() . '_' . Str::random(6) . '.' . $file->getClientOriginalExtension();
-        $file->storeAs('job-completions', $photoFilename, 'public');
+        $completionPath = \App\Support\ImageOptimizer::store($file, 'job-completions', $photoFilename);
+
+        // any extra photos (stored only once the completion_photos column exists on this server)
+        $extraPaths = [];
+        if (Schema::hasColumn('jobs_records', 'completion_photos')) {
+            foreach ((array) $request->file('extra_photos', []) as $extra) {
+                $name = time() . '_' . Str::random(6) . '.' . $extra->getClientOriginalExtension();
+                $extraPaths[] = \App\Support\ImageOptimizer::store($extra, 'job-completions', $name);
+            }
+        }
 
         $signaturePath = $this->saveSignature($signatureBytes);
 
@@ -614,7 +636,7 @@ class TechnicianJobController extends Controller
             'check_out_time'   => $checkOut,
             'check_out_lat'    => $request->input('latitude'),
             'check_out_lng'    => $request->input('longitude'),
-            'completion_photo' => 'job-completions/' . $photoFilename,
+            'completion_photo' => $completionPath,
             'signature_path'   => $signaturePath,
             'status'           => 'completed',
             'completed_at'     => $now,
@@ -623,6 +645,10 @@ class TechnicianJobController extends Controller
         // a helper may leave the cause blank — it follows the main job
         if ($job->job_type === 'breakdown' && empty($data['breakdown_cause']) && $job->parent) {
             $data['breakdown_cause'] = $job->parent->breakdown_cause;
+        }
+
+        if ($extraPaths) {
+            $data['completion_photos'] = $extraPaths;
         }
 
         $job->update($data);
@@ -921,9 +947,9 @@ class TechnicianJobController extends Controller
         $statusCounts = JobRecord::visibleToTechnician(Auth::user())
             ->withoutOrphanPpm()
             ->whereBetween('scheduled_date', [now()->startOfMonth(), now()->endOfMonth()])
-            ->selectRaw('status, COUNT(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status');
+            ->get(['id', 'status', 'scheduled_date'])
+            ->countBy(fn ($job) => JobStatus::key($job));
+        $statusCounts['pending'] = ($statusCounts['pending'] ?? 0) + ($statusCounts['overdue'] ?? 0);   // to do includes overdue
 
         return view('technician.jobs.browse', compact('status', 'statusCounts'));
     }

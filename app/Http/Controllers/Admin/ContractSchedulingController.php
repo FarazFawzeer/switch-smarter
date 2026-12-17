@@ -392,6 +392,17 @@ class ContractSchedulingController extends Controller
         $totalJobsCount = $ppmJobs()->count();
 
         $isFiltering = $request->filled('from') || $request->filled('to') || $request->filled('unit_id');
+
+        // which list is open; a link that picks a unit or dates always means the visits
+        $tab = in_array($request->input('tab'), ['units', 'visits', 'history'], true)
+            ? $request->input('tab')
+            : ($isFiltering ? 'visits' : 'units');
+
+        // which visits: up to this month, the coming ones, or all. One unit on its own shows all of its visits.
+        $range = in_array($request->input('range'), ['past', 'upcoming', 'all'], true)
+            ? $request->input('range')
+            : ($request->filled('unit_id') ? 'all' : 'past');
+
         $query = $ppmJobs()
             ->with(['technician', 'helpers.technician:id,name', 'contract.route:id,route_no', 'unit', 'reschedules' => fn ($q) => $q->whereNull('undone_at')])
             ->orderBy('scheduled_date')
@@ -409,136 +420,65 @@ class ContractSchedulingController extends Controller
             if ($request->filled('to')) {
                 $query->where('scheduled_date', '<=', $request->input('to'));
             }
-        } elseif ($request->filled('unit_id')) {
-            // A specific unit was selected with no date range — show only its current month's visit
-            $query->whereYear('scheduled_date', now()->year)
-                ->whereMonth('scheduled_date', now()->month);
-        } else {
-            // Default view (no unit, no dates): current month and everything before it
+        } elseif ($range === 'past') {
             $query->where('scheduled_date', '<=', now()->endOfMonth());
+        } elseif ($range === 'upcoming') {
+            $query->whereDate('scheduled_date', '>=', today());
         }
 
         $visibleJobs = $query->get();
         $visitWarnings = \App\Services\ScheduleWarnings::forJobs($visibleJobs);
 
-        // ===== Unit overview: aggregate counts via SQL, no per-unit loop =====
-        $totalUnits = $contract->elevatorUnits()->count();
+        // ===== Units: every unit gets ONE status for this month. The figures, the filter and the rows
+        // all come from this same list, so they always agree. =====
+        $units = $contract->elevatorUnits()->orderBy('identification_no')->get();
+        $totalUnits = $units->count();
+        $scheduledUnitIds = array_flip($this->scheduledUnitIds($contract));
+        $visitsByUnit = $ppmJobs()->reorder('scheduled_date')->with(['technician:id,name', 'contract.route:id,route_no', 'helpers.technician:id,name'])->get()->groupBy('elevator_unit_id');
+        $today = today();
 
-        $monthStats = JobRecord::where('contract_id', $contract->id)
-            ->where('job_type', 'ppm')
-            ->whereNotNull('elevator_unit_id')
-            ->whereYear('scheduled_date', now()->year)
-            ->whereMonth('scheduled_date', now()->month)
-            ->selectRaw("
-            COUNT(DISTINCT CASE WHEN status = 'completed' THEN elevator_unit_id END) as completed,
-            COUNT(DISTINCT CASE WHEN status IN ('pending','overdue') AND scheduled_date < ? THEN elevator_unit_id END) as overdue,
-            COUNT(DISTINCT CASE WHEN status = 'pending' AND scheduled_date >= ? THEN elevator_unit_id END) as pending,
-            COUNT(DISTINCT elevator_unit_id) as scheduled_this_month
-        ", [now()->toDateString(), now()->toDateString()])
-            ->first();
-
-        $everScheduledCount = count($this->scheduledUnitIds($contract));
-
-        $unitStatusCounts = [
-            'completed'   => (int) ($monthStats->completed ?? 0),
-            'pending'     => (int) ($monthStats->pending ?? 0),
-            'overdue'     => (int) ($monthStats->overdue ?? 0),
-            'unscheduled' => max(0, $totalUnits - $everScheduledCount),
-            'none'        => max(0, $everScheduledCount - ($monthStats->scheduled_this_month ?? 0)),
-        ];
-
-        // ===== Paginated, searchable/filterable unit table =====
-        $unitsQuery = $contract->elevatorUnits()->orderBy('identification_no');
-
-        if ($request->filled('unit_search')) {
-            $unitSearch = $request->input('unit_search');
-            $unitsQuery->where(function ($q) use ($unitSearch) {
-                $q->where('identification_no', 'like', '%' . $unitSearch . '%')
-                    ->orWhere('unit_number', 'like', '%' . $unitSearch . '%');
-            });
-        }
-
-        if ($request->filled('unit_status')) {
-            $status = $request->input('unit_status');
-            $unitsQuery->where(function ($q) use ($status) {
-                if ($status === 'unscheduled') {
-                    $q->whereDoesntHave('ppmJobs');
-                } elseif ($status === 'none') {
-                    $q->whereHas('ppmJobs')
-                        ->whereDoesntHave('ppmJobs', function ($jq) {
-                            $jq->whereYear('scheduled_date', now()->year)->whereMonth('scheduled_date', now()->month);
-                        });
-                } elseif ($status === 'completed') {
-                    $q->whereHas('ppmJobs', function ($jq) {
-                        $jq->whereYear('scheduled_date', now()->year)->whereMonth('scheduled_date', now()->month)
-                            ->where('status', 'completed');
-                    });
-                } elseif ($status === 'overdue') {
-                    $q->whereHas('ppmJobs', function ($jq) {
-                        $jq->whereYear('scheduled_date', now()->year)->whereMonth('scheduled_date', now()->month)
-                            ->whereIn('status', ['pending', 'overdue'])
-                            ->whereDate('scheduled_date', '<', now()->toDateString());
-                    });
-                } elseif ($status === 'pending') {
-                    $q->whereHas('ppmJobs', function ($jq) {
-                        $jq->whereYear('scheduled_date', now()->year)->whereMonth('scheduled_date', now()->month)
-                            ->where('status', 'pending')
-                            ->whereDate('scheduled_date', '>=', now()->toDateString());
-                    });
-                }
-            });
-        }
-
-        $paginatedUnits = $unitsQuery->paginate(5, ['*'], 'unit_page')->withQueryString();
-
-        // Fetch this month's jobs only for the units on the current page — one query, not N queries
-        $pagedUnitIds = $paginatedUnits->pluck('id');
-        $currentMonthJobs = JobRecord::whereIn('elevator_unit_id', $pagedUnitIds)
-            ->where('job_type', 'ppm')
-            ->whereYear('scheduled_date', now()->year)
-            ->whereMonth('scheduled_date', now()->month)
-            ->with('technician')
-            ->orderBy('scheduled_date')
-            ->get()
-            ->groupBy('elevator_unit_id')
-            ->map->first();
-
-        $everScheduledUnitIds = JobRecord::whereIn('elevator_unit_id', $pagedUnitIds)
-            ->where('job_type', 'ppm')
-            ->distinct()
-            ->pluck('elevator_unit_id')
-            ->toArray();
-
-        $unitSummaries = $paginatedUnits->getCollection()->map(function ($unit) use ($currentMonthJobs, $everScheduledUnitIds) {
-            $currentJob = $currentMonthJobs->get($unit->id);
-            $hasEverBeenScheduled = in_array($unit->id, $everScheduledUnitIds);
-
-            $status = 'none';
-            $overdueDays = null;
-
-            if ($currentJob) {
-                if ($currentJob->status === 'completed') {
-                    $status = 'completed';
-                } elseif (in_array($currentJob->status, ['pending', 'overdue']) && $currentJob->scheduled_date->copy()->startOfDay()->lt(now()->copy()->startOfDay())) {
-                    $status = 'overdue';
-                    $overdueDays = (int) $currentJob->scheduled_date->copy()->startOfDay()->diffInDays(now()->copy()->startOfDay());
-                } else {
-                    $status = 'pending';
-                }
-            } elseif (! $hasEverBeenScheduled) {
-                $status = 'unscheduled';
-            }
+        $allUnits = $units->map(function ($unit) use ($visitsByUnit, $scheduledUnitIds, $today) {
+            $visits = $visitsByUnit->get($unit->id, collect());
+            $currentJob = $visits->first(fn ($j) => $j->scheduled_date->isSameMonth($today));
+            $late = $currentJob && in_array($currentJob->status, ['pending', 'overdue'], true) && $currentJob->scheduled_date->lt($today);
 
             return (object) [
-                'unit' => $unit,
-                'currentJob' => $currentJob,
-                'status' => $status,
-                'overdueDays' => $overdueDays,
-                'hasEverBeenScheduled' => $hasEverBeenScheduled,
+                'unit'        => $unit,
+                'currentJob'  => $currentJob,
+                'status'      => match (true) {
+                    ! $currentJob => isset($scheduledUnitIds[$unit->id]) ? 'none' : 'unscheduled',
+                    $late => 'overdue',
+                    $currentJob->status === 'completed' => 'completed',
+                    in_array($currentJob->status, ['in_progress', 'on_hold'], true) => 'in_progress',
+                    default => 'pending',
+                },
+                'overdueDays' => $late ? (int) $currentJob->scheduled_date->copy()->startOfDay()->diffInDays($today) : null,
+                'nextVisit'   => $visits->first(fn ($j) => ! $j->hasStarted() && $j->scheduled_date->gte($today)),
+                'done'        => $visits->where('status', 'completed')->count(),
+                'visits'      => $visits->count(),
+                'removable'   => $visits->filter(fn ($j) => ! $j->hasStarted())->count(),
             ];
         });
 
-        $unscheduledCount = $unitStatusCounts['unscheduled'];
+        $unitStatusCounts = array_merge(
+            ['completed' => 0, 'in_progress' => 0, 'pending' => 0, 'overdue' => 0, 'none' => 0, 'unscheduled' => 0],
+            $allUnits->countBy('status')->all()
+        );
+        $unscheduledCount = $units->reject(fn ($u) => isset($scheduledUnitIds[$u->id]))->count();
+        $firstVisit = $contract->ppm_start_date ?? $visitsByUnit->flatten(1)->min('scheduled_date');
+
+        $unitSearch = mb_strtolower(trim((string) $request->input('unit_search', '')));
+        $filteredUnits = $allUnits
+            ->when($unitSearch !== '', fn ($list) => $list->filter(fn ($u) => str_contains(mb_strtolower($u->unit->identification_no . ' ' . $u->unit->unit_number), $unitSearch)))
+            ->when($request->filled('unit_status'), fn ($list) => $list->where('status', $request->input('unit_status')))
+            ->values();
+
+        $perPage = 25;
+        $unitPage = max(1, (int) $request->input('unit_page', 1));
+        $unitSummaries = new \Illuminate\Pagination\LengthAwarePaginator(
+            $filteredUnits->forPage($unitPage, $perPage)->values(), $filteredUnits->count(), $perPage, $unitPage,
+            ['path' => $request->url(), 'pageName' => 'unit_page', 'query' => $request->except('unit_page')]
+        );
 
         // ===== Scheduling history: one row per "Schedule PPM" submit, each can be undone =====
         $batches = JobRecord::where('contract_id', $contract->id)
@@ -560,8 +500,11 @@ class ContractSchedulingController extends Controller
             'visibleJobs',
             'totalJobsCount',
             'isFiltering',
+            'tab',
+            'range',
+            'totalUnits',
+            'firstVisit',
             'unitSummaries',
-            'paginatedUnits',
             'unitStatusCounts',
             'unscheduledCount',
             'batches',

@@ -75,7 +75,7 @@
     <a href="{{ route('technician.jobs.browse', ['status' => 'pending']) }}" class="ta-stat" style="--c:#E08A00;">
         <strong>{{ $pendingCount }}</strong><span>To do</span>
     </a>
-    <a href="{{ route('technician.jobs.browse', ['status' => 'in_progress']) }}" class="ta-stat" style="--c:#F07A33;">
+    <a href="{{ route('technician.jobs.browse', ['status' => 'in_progress']) }}" class="ta-stat" style="--c:var(--st-active);">
         <strong>{{ $inProgressCount }}</strong><span>Ongoing</span>
     </a>
     <a href="{{ route('technician.jobs.browse', ['status' => 'on_hold']) }}" class="ta-stat" style="--c:var(--ui-muted);">

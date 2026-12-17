@@ -166,9 +166,6 @@ body,
 html[data-sidebar-size="condensed"] .ss-brand-card,
 html[data-sidebar-size="condensed"] .ss-waves { display: none; }
 
-/* let the hover pop-outs extend past the narrow sidebar */
-html[data-sidebar-size="condensed"] .app-sidebar.ss-sidebar { overflow: visible; }
-
 /* the template paints the logo box with its light sidebar colour (a white strip) — keep it navy */
 html[data-sidebar-size="condensed"] .ss-sidebar .logo-box {
     background: #102436 !important;
@@ -180,39 +177,6 @@ html[data-sidebar-size="condensed"] .ss-sidebar .logo-box .logo-lg { display: no
 
 html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav { margin: 0; padding: 12px 10px; }
 html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav .nav-item .nav-link { justify-content: center; padding: 12px 0; }
-
-/* hover pop-outs (label + sub menu) — dark, matching the sidebar, instead of white with pale text */
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav > .nav-item:hover > .nav-link {
-    background: #16314A !important;
-    color: #FFFFFF !important;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-}
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav > .nav-item:hover > .nav-link .nav-icon { color: #FFFFFF !important; }
-
-/* the label the template shows next to the icon on hover */
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav > .nav-item:hover > .nav-link > .nav-text {
-    background: #16314A !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    border-radius: 0 10px 10px 0;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35) !important;
-    font-weight: 600;
-    height: 100%;
-    top: 0;
-}
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav > .nav-item:hover > .nav-link.active > .nav-text { background: #1C8C6C !important; }
-
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav .sub-navbar-nav .sub-nav-item .sub-nav-link { color: #C9D3DF !important; }
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav .sub-navbar-nav .sub-nav-item .sub-nav-link:hover { color: #FFFFFF !important; }
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav > .nav-item:hover > .nav-link.active { background: var(--ss-side-active) !important; }
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav > .nav-item:hover > .collapse > .sub-navbar-nav,
-html[data-sidebar-size="condensed"] .ss-sidebar .navbar-nav > .nav-item:hover > .collapsing > .sub-navbar-nav {
-    background: #16314A !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    border-radius: 0 0 10px 10px;
-    padding: 6px !important;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35) !important;
-}
 
 /* ---------- Topbar ---------- */
 .app-topbar.ss-topbar {

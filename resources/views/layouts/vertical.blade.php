@@ -29,6 +29,8 @@
     </div>
 
     @include('layouts.partials/vendor-scripts')
+    <script src="{{ asset('js/ss-sidebar.js') }}?v={{ @filemtime(public_path('js/ss-sidebar.js')) }}"></script>
+    <script src="{{ asset('js/ss-tables.js') }}?v={{ @filemtime(public_path('js/ss-tables.js')) }}"></script>
     <script src="{{ asset('js/table-filters.js') }}?v={{ @filemtime(public_path('js/table-filters.js')) }}"></script>
     <script src="{{ asset('js/form-feedback.js') }}?v={{ @filemtime(public_path('js/form-feedback.js')) }}"></script>
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>

@@ -124,9 +124,16 @@ html[data-bs-theme="dark"] .ta-hero { box-shadow: inset 0 0 0 1px rgba(255, 255,
 .ta-stat { display: block; padding: 16px 8px 14px; text-align: center; text-decoration: none; position: relative; transition: background-color .15s ease; }
 .ta-stat + .ta-stat::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 1px; background: var(--ui-border); }
 .ta-stat:active { background: var(--ui-hover); }
-.ta-stat strong { display: block; font-size: 22px; line-height: 1; font-weight: 600; letter-spacing: -.035em; color: var(--ui-text); }
-.ta-stat span { display: inline-flex; align-items: center; gap: 5px; margin-top: 9px; font-size: 11.5px; font-weight: 500; color: var(--ui-muted); white-space: nowrap; }
+.ta-stat strong { display: block; font-size: 22px; line-height: 1; font-weight: 600; letter-spacing: -.035em; color: var(--ui-text); font-variant-numeric: tabular-nums; }
+.ta-stat span { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 11.5px; font-weight: 500; letter-spacing: .005em; color: var(--ui-muted); white-space: nowrap; }
 .ta-stat span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--ui-faint)); flex: none; }
+
+/* the status colour, toned so text in it stays easy to read */
+.technician-app [class*="st-"] { --ta-st-ink: color-mix(in srgb, var(--c) 74%, #16161A); }
+html[data-bs-theme="dark"] .technician-app [class*="st-"] { --ta-st-ink: color-mix(in srgb, var(--c) 78%, #fff); }
+.ta-tag.is-status { gap: 6px; background: color-mix(in srgb, var(--c) 13%, transparent); color: var(--ta-st-ink); }
+.ta-tag.is-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.ta-tl-icon.is-status { background: color-mix(in srgb, var(--c) 12%, transparent); border-color: transparent; color: var(--c); }
 
 /* ---------- timeline ---------- */
 .ta-timeline { list-style: none; margin: 0; padding: 0; position: relative; }
@@ -235,7 +242,7 @@ html[data-bs-theme="dark"] .ta-fab { background: #F5F5F7; color: #16161A !import
 /* fixed bars on older screens sit above the dock */
 .technician-app .act-footer-btns { bottom: calc(88px + env(safe-area-inset-bottom)) !important; }
 /* older screens: the top bar already names the screen */
-.technician-app .page-title-box .breadcrumb { display: none !important; }
+.technician-app .page-title-box :is(.breadcrumb, .ss-crumb) { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
     .technician-app .page-content > .container-fluid > * { animation: none; }
@@ -306,6 +313,10 @@ html[data-bs-theme="dark"] .ta-note.is-warn { color: #F08080; }
 }
 .ta-chip b { font-weight: 600; font-size: 11.5px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center;
     background: var(--ui-raised); color: var(--ui-muted); }
+/* status tabs carry their colour as a dot; the open one fills softly with it */
+.ta-chip[class*="st-"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.technician-app .ta-chip[class*="st-"].active { background: color-mix(in srgb, var(--c) 14%, var(--ui-surface)); border-color: color-mix(in srgb, var(--c) 55%, transparent); color: var(--ta-st-ink); }
+.technician-app .ta-chip[class*="st-"].active b { background: color-mix(in srgb, var(--c) 18%, transparent); color: inherit; }
 .ta-chip.active { background: #16161A; border-color: #16161A; color: #fff; }
 .ta-chip.active b { background: rgba(255, 255, 255, .16); color: #fff; }
 html[data-bs-theme="dark"] .ta-chip.active { background: #F5F5F7; border-color: #F5F5F7; color: #16161A; }
@@ -439,7 +450,6 @@ html[data-bs-theme="dark"] .ta-brandline .on-dark { display: block; }
 .ta-option-icon { width: 44px; height: 44px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center;
     background: var(--ui-raised); border: 1px solid var(--ui-border); color: var(--ui-text); position: relative; }
 .ta-option-icon .ui-icon { width: 20px; height: 20px; }
-.ta-option-icon::after { content: ""; position: absolute; right: -2px; top: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--ui-surface); }
 .ta-tag.is-ongoing { background: color-mix(in srgb, #F07A33 13%, transparent); color: #C2561A; }
 .ta-tag.is-ongoing::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #F07A33; }
 html[data-bs-theme="dark"] .ta-tag.is-ongoing { color: #FF9D5C; }
@@ -449,6 +459,36 @@ html[data-bs-theme="dark"] .ta-note.is-ok { color: var(--ui-green); }
 .ta-topbar .ta-back { width: 40px; height: 40px; margin-left: -2px; }
 /* focused form (activity in progress): the tab bar steps aside, Save / Complete take the bottom */
 body.has-actionbar .ta-dock { display: none; }
+
+/* ---------- New activity: one colour per kind of work ----------
+   Calm white cards; the colour lives in the icon tile only (soft tint + deep icon), so four colours never shout. */
+.ta-kind-ppm { --k: #0F766E; } .ta-kind-casual_job { --k: #5B4FC7; } .ta-kind-repair { --k: #C2610C; } .ta-kind-breakdown { --k: #C0343C; }
+html[data-bs-theme="dark"] .ta-kind-ppm { --k: #1F9488; } html[data-bs-theme="dark"] .ta-kind-casual_job { --k: #6E62D9; }
+html[data-bs-theme="dark"] .ta-kind-repair { --k: #D2742A; } html[data-bs-theme="dark"] .ta-kind-breakdown { --k: #D2484F; }
+.ta-kinds { gap: 10px; }
+.ta-kind { gap: 16px; padding: 14px 16px 14px 14px; background: var(--ui-surface); border-color: var(--ui-border);
+    transition: transform .16s var(--ta-ease), border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
+.ta-kind:hover { border-color: var(--ui-border-strong); }
+.ta-kind:active { transform: scale(.985); background: color-mix(in srgb, var(--k) 3%, var(--ui-surface)); border-color: color-mix(in srgb, var(--k) 30%, transparent); }
+/* solid tile in the work's colour: lighter at the top, deeper at the bottom, a fine top highlight and a soft shadow of its own colour */
+.ta-kind-icon { position: relative; width: 50px; height: 50px; flex: none; border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #fff;
+    background: linear-gradient(165deg, color-mix(in srgb, var(--k) 82%, #fff) 0%, var(--k) 52%, color-mix(in srgb, var(--k) 86%, #000) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .12),
+        0 1px 2px color-mix(in srgb, var(--k) 30%, transparent), 0 8px 18px -8px color-mix(in srgb, var(--k) 70%, transparent); }
+.ta-kind-icon .ui-icon { width: 23px; height: 23px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .18)); }
+html[data-bs-theme="dark"] .ta-kind-icon { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 8px 18px -10px color-mix(in srgb, var(--k) 80%, #000); }
+.ta-kind:active .ta-kind-icon { transform: scale(.96); }
+.ta-kind-icon { transition: transform .16s var(--ta-ease); }
+.ta-kind :is(.ta-tl-title, .ta-tl-sub) { white-space: normal; }   /* names wrap, never cut */
+.ta-kind .ta-tl-title { font-size: 15.5px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
+.ta-kind .ta-tl-sub { margin-top: 3px; font-size: 13px; line-height: 1.35; }
+.ta-kind-go { flex: none; display: inline-flex; color: var(--ui-faint); transition: transform .18s var(--ta-ease), color .18s ease; }
+.ta-kind-go .ui-icon { width: 18px; height: 18px; }
+.ta-kind:active .ta-kind-go { color: var(--k); transform: translateX(2px); }
+
+/* the note under the choices: quiet, like a footnote */
+.ta-kinds + .ta-alert { margin-top: 18px !important; padding: 0 4px; background: none; border: 0; color: var(--ui-muted); font-size: 12.5px; }
+.ta-kinds + .ta-alert .ui-icon { width: 15px; height: 15px; margin-top: 2px; }
 
 /* ===== Phone fit ===== */
 /* phone turned sideways: keep content clear of the notch / rounded corners */

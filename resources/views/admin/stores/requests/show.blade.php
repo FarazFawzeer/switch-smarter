@@ -47,7 +47,7 @@
                         @if ($mr->photo_path)
                             <div class="col-md-6">
                                 <div class="st-field-label">Photo</div>
-                                <a href="{{ storage_asset($mr->photo_path) }}" target="_blank" rel="noopener"><img src="{{ storage_asset($mr->photo_path) }}" class="img-fluid rounded border" style="max-height: 260px;" alt="Part photo"></a>
+                                <a href="{{ storage_asset($mr->photo_path) }}" target="_blank" rel="noopener"><img src="{{ storage_asset($mr->photo_path, 800) }}" loading="lazy" decoding="async" class="img-fluid rounded border" style="max-height: 260px;" alt="Part photo"></a>
                             </div>
                         @endif
                     </div>

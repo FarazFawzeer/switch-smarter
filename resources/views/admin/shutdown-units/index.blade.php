@@ -1,13 +1,10 @@
 @extends('layouts.vertical', ['subtitle' => 'Shutdown Units'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Breakdown', 'subtitle' => 'Shutdown Units', 'export' => true])
+    <x-page-head parent="Operations" title="Shutdown Units" sub="Longest shutdown first. A unit leaves this list when its job is closed as Working, or with Mark Working" :export="true" />
 
     <style>
         .sd-card { border: none; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,42,67,0.06); }
-        .sd-hero { background: linear-gradient(135deg, #B23030, #D64545); color: #fff; border-radius: 14px; padding: 18px 20px; display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-        .sd-hero .num { font-size: 34px; font-weight: 800; line-height: 1; }
-        .sd-hero iconify-icon { font-size: 40px; opacity: .9; }
         .sd-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
         .sd-table thead th { background: var(--ui-raised); color: var(--ui-text-2); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
         .sd-table tbody td { padding: 11px 12px; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
@@ -18,14 +15,17 @@
         .sd-days.new { background: rgba(214,69,69,0.10); color: #B23030; }
     </style>
 
-    <div class="sd-hero">
-        <iconify-icon icon="solar:danger-triangle-bold"></iconify-icon>
-        <div>
-            <div class="num">{{ $units->count() }}</div>
-            <div class="fw-semibold">Elevator{{ $units->count() === 1 ? '' : 's' }} currently shut down — priority</div>
-            <div class="small" style="opacity:.85;">Longest shutdown first. A unit returns to Working when a technician closes a breakdown/repair as "Working", or with "Mark Working" below.</div>
-        </div>
-    </div>
+    @php
+        $downDays = $units->filter(fn ($u) => $u->shutdown_since)->map(fn ($u) => (int) $u->shutdown_since->copy()->startOfDay()->diffInDays(now()->startOfDay()));
+        $dayText = fn (int $d) => $d . ' ' . \Illuminate\Support\Str::plural('day', $d);
+        $longDown = $downDays->filter(fn ($d) => $d >= 7)->count();
+    @endphp
+    <x-stats :items="[
+        ['label' => 'Shut down now', 'value' => $units->count(), 'icon' => 'power', 'tone' => $units->count() ? 'red' : 'green'],
+        ['label' => '7+ days down', 'value' => $longDown, 'icon' => 'alert', 'tone' => $longDown ? 'red' : 'green'],
+        ['label' => 'Longest', 'value' => $downDays->isEmpty() ? '—' : $dayText($downDays->max()), 'icon' => 'clock', 'tone' => 'amber'],
+        ['label' => 'Average', 'value' => $downDays->isEmpty() ? '—' : $dayText((int) round($downDays->avg())), 'icon' => 'activity', 'tone' => 'blue'],
+    ]" />
 
     <form method="GET" action="{{ route('admin.shutdown-units.index') }}" id="filterForm"></form>
     <x-active-filters :filters="[

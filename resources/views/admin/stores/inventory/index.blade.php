@@ -1,7 +1,17 @@
 @extends('layouts.vertical', ['subtitle' => 'Inventory'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Inventory', 'export' => true])
+    <x-page-head parent="Stores" title="Inventory" sub="Spare parts in the store, their stock levels and value" :export="true">
+        <a href="{{ route('admin.stores.analytics') }}" class="btn btn-outline-secondary btn-sm"><x-ui-icon name="bar-chart" size="15" /> Analytics</a>
+        @if ($canManage)
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="bulkUploadBtn"><x-ui-icon name="paperclip" size="15" /> Bulk Upload</button>
+        @endif
+        @if ($canManage)
+            <x-slot:action>
+                <a href="{{ route('admin.stores.inventory.create') }}" class="btn btn-primary btn-sm"><x-ui-icon name="plus" size="15" stroke="2.2" /> Add Item</a>
+            </x-slot:action>
+        @endif
+    </x-page-head>
     @include('admin.stores._styles')
 
     @php
@@ -10,30 +20,15 @@
     @endphp
 
 
-    <div class="row g-2 mb-3">
-        <div class="col-6 col-lg">
-            <div class="st-stat" style="--c:#2E6BD8;"><div class="ic"><x-ui-icon name="package" size="20" /></div>
-                <div><div class="lbl">Active items</div><div class="num">{{ number_format($summary['items']) }}</div></div></div>
-        </div>
-        <div class="col-6 col-lg">
-            <div class="st-stat" style="--c:#2E9E5B;"><div class="ic"><x-ui-icon name="bar-chart" size="20" /></div>
-                <div><div class="lbl">Stock value</div><div class="num">{{ money($summary['value']) }}</div></div></div>
-        </div>
-        <div class="col-6 col-lg">
-            <a href="{{ route('admin.stores.inventory.index', ['stock' => 'low']) }}" class="st-stat" style="--c:#E08A00;"><div class="ic"><x-ui-icon name="alert" size="20" /></div>
-                <div><div class="lbl">Low stock</div><div class="num">{{ $summary['low'] }}</div></div></a>
-        </div>
-        <div class="col-6 col-lg">
-            <a href="{{ route('admin.stores.inventory.index', ['stock' => 'out']) }}" class="st-stat" style="--c:#D64545;"><div class="ic"><x-ui-icon name="x-circle" size="20" /></div>
-                <div><div class="lbl">Out of stock</div><div class="num">{{ $summary['out'] }}</div></div></a>
-        </div>
-        <div class="col-12 col-lg">
-            <a href="{{ route('admin.stores.requests.index', ['status' => 'approved']) }}" class="st-stat" style="--c:#7A6FD0;"><div class="ic"><x-ui-icon name="shopping-cart" size="20" /></div>
-                <div><div class="lbl">Approved requests to issue</div><div class="num">{{ $summary['to_issue'] }}</div></div></a>
-        </div>
-    </div>
+    @php $stockUrl = fn (string $key) => request()->fullUrlWithQuery(['stock' => request('stock') === $key ? null : $key, 'page' => null]); @endphp
+    <x-stats :items="[
+        ['label' => 'Active items', 'value' => number_format($summary['items']), 'icon' => 'package', 'tone' => 'accent', 'url' => route('admin.stores.inventory.index'), 'title' => 'Show all'],
+        ['label' => 'Stock value', 'value' => number_format((float) $summary['value'], 2), 'unit' => 'QAR', 'icon' => 'bar-chart', 'tone' => 'green'],
+        ['label' => 'Low stock', 'value' => $summary['low'], 'icon' => 'alert', 'tone' => 'amber', 'url' => $stockUrl('low'), 'active' => request('stock') === 'low'],
+        ['label' => 'Out of stock', 'value' => $summary['out'], 'icon' => 'x-circle', 'tone' => 'red', 'url' => $stockUrl('out'), 'active' => request('stock') === 'out'],
+        ['label' => 'To issue', 'value' => $summary['to_issue'], 'icon' => 'shopping-cart', 'tone' => 'violet', 'url' => route('admin.stores.requests.index', ['status' => 'approved']), 'title' => 'Open the approved requests waiting to be issued'],
+    ]" />
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
         <x-active-filters :filters="[
             'item_code' => 'Code',
             'part_name' => 'Part',
@@ -44,14 +39,6 @@
             'stock' => ['Stock', $stockOptions],
             'active' => ['Status', ['0' => 'Inactive', 'all' => 'All']],
         ]" />
-        <div class="d-flex gap-2 ms-auto">
-            <a href="{{ route('admin.stores.analytics') }}" class="btn btn-outline-secondary btn-sm"><x-ui-icon name="bar-chart" size="15" /> Analytics</a>
-            @if ($canManage)
-                <button type="button" class="btn btn-outline-primary btn-sm" id="bulkUploadBtn"><x-ui-icon name="paperclip" size="15" /> Bulk Upload</button>
-                <a href="{{ route('admin.stores.inventory.create') }}" class="btn btn-primary btn-sm"><x-ui-icon name="plus" size="15" /> Add Item</a>
-            @endif
-        </div>
-    </div>
 
     <form method="GET" action="{{ route('admin.stores.inventory.index') }}" id="filterForm">
         @if (request('sort'))<input type="hidden" name="sort" value="{{ request('sort') }}"><input type="hidden" name="dir" value="{{ request('dir') }}">@endif

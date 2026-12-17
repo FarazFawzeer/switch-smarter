@@ -2,21 +2,14 @@
 
 @section('content')
     @php
-        $colorMap = ['ppm' => '#2E9E5B', 'casual_job' => '#8E5BD6', 'repair' => '#E08A00', 'breakdown' => '#D64545'];
         $labelMap = ['ppm' => 'Preventive Maintenance', 'casual_job' => 'Casual Job', 'repair' => 'Repair', 'breakdown' => 'Breakdown'];
         $iconMap = ['ppm' => 'calendar', 'casual_job' => 'briefcase', 'repair' => 'wrench', 'breakdown' => 'alert'];
-        $color = $colorMap[$job->job_type];
         $label = $labelMap[$job->job_type];
         // a teammate's PPM visit I haven't joined yet → I still need my own Start (photo + GPS)
         $joining = $job->isJoinableBy(auth()->id());
         $unitText = (optional($job->unit)->identification_no ?? '—') . (optional($job->unit)->unit_number ? ' · ' . $job->unit->unit_number : '');
-        [$headTag, $headText] = match (true) {
-            $joining => ['todo', 'Join'],
-            $job->status === 'completed' => ['done', 'Done'],
-            $job->status === 'on_hold' => ['hold', 'Saved'],
-            (bool) $job->check_in_time => ['ongoing', 'Ongoing'],
-            default => ['todo', 'Not started'],
-        };
+        // a visit in hand counts as in progress for this technician, whatever the day
+        $st = \App\Support\JobStatus::of($joining ? 'pending' : ($job->status === 'pending' && $job->check_in_time ? 'in_progress' : $job));
     @endphp
 
     <style>
@@ -62,7 +55,22 @@
         .attach-btn.ss-invalid-wrap { border-style: solid; border-color: var(--ui-red, #D64545) !important; color: var(--ui-red, #D64545); }
         .attach-btn.ss-invalid-wrap .ui-icon { color: currentColor; }
         .status-choice.ss-invalid-wrap { border-color: var(--ui-red, #D64545) !important; }
-        #photoPreview img { border-radius: var(--ta-r-sm); margin-top: 10px; max-height: 200px; }
+        /* completion photos: a tidy row of thumbnails, each removable, plus an Add tile */
+        .ph-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+        .ph-grid:empty { display: none; }
+        .ph-thumb { position: relative; aspect-ratio: 1; border-radius: var(--ta-r-sm); overflow: hidden; background: var(--ui-raised); border: 1px solid var(--ui-border); }
+        .ph-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .ph-thumb.is-main::after { content: "Main"; position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 600;
+            background: rgba(20, 20, 24, .6); color: #fff; backdrop-filter: blur(4px); }
+        .ph-del { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; background: rgba(20, 20, 24, .6); color: #fff; backdrop-filter: blur(4px); }
+        .ph-del .ui-icon { width: 14px; height: 14px; }
+        .ph-del:active { transform: scale(.9); }
+        .ph-add { aspect-ratio: 1; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer;
+            border-radius: var(--ta-r-sm); border: 1px dashed var(--ui-border-strong); background: var(--ui-raised); color: var(--ui-text-2); font-size: 12px; font-weight: 600; }
+        .ph-add .ui-icon { width: 20px; height: 20px; color: var(--ui-text); }
+        .ph-add:active { transform: scale(.97); }
+        .ph-count { font-size: 12px; color: var(--ui-muted); margin: 8px 2px 0; }
         #sigPad { display: block; width: 100%; border-radius: var(--ta-r-sm); border: 1px solid var(--ui-border-strong); background: #fff; touch-action: none; }
         .act-photo { display: block; width: 100%; border-radius: var(--ta-r-sm); margin-top: 6px; }
         .act-fineprint { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--ui-muted); line-height: 1.45; margin: 4px 2px 0; }
@@ -70,13 +78,13 @@
     </style>
 
     {{-- Summary: type · unit · status --}}
-    <div class="ta-back-row">
-        <span class="ta-option-icon" style="--c: {{ $color }};"><x-ui-icon :name="$iconMap[$job->job_type]" /></span>
+    <div class="ta-back-row {{ $st->class }}">
+        <span class="ta-tl-icon is-status"><x-ui-icon :name="$iconMap[$job->job_type]" /></span>
         <div class="min-w-0 flex-grow-1">
             <h2 class="text-truncate">{{ $unitText }}</h2>
             <p class="text-truncate">{{ optional($job->contract)->project_name ?? $label }}</p>
         </div>
-        <span class="ta-tag is-{{ $headTag }}">{{ $headText }}</span>
+        <span class="ta-tag is-status">{{ $joining ? 'Join' : $st->short }}</span>
     </div>
 
     <div id="message"></div>
@@ -168,11 +176,11 @@
                 <div class="ta-card-head"><h3>Photos &amp; signature</h3></div>
                 @if ($job->start_photo)
                     <p class="ta-label mb-0">Start photo</p>
-                    <img src="{{ storage_asset($job->start_photo) }}" class="act-photo mb-3" alt="Start photo">
+                    <a href="{{ storage_asset($job->start_photo) }}" target="_blank" rel="noopener"><img src="{{ storage_asset($job->start_photo, 800) }}" class="act-photo mb-3" alt="Start photo" loading="lazy" decoding="async"></a>
                 @endif
                 @if ($job->completion_photo)
-                    <p class="ta-label mb-0">Completion photo</p>
-                    <img src="{{ storage_asset($job->completion_photo) }}" class="act-photo mb-3" alt="Completion photo">
+                    <p class="ta-label mb-0">{{ count($job->completionPhotoList()) > 1 ? 'Completion photos' : 'Completion photo' }}</p>
+                    <x-photo-set :photos="$job->completionPhotoList()" alt="Completion photo" class="mt-1 mb-3" />
                 @endif
                 @if ($job->signature_path)
                     <p class="ta-label mb-0">Signature</p>
@@ -300,14 +308,14 @@
                 <div class="ta-card-head">
                     <div>
                         <h3>Completion</h3>
-                        <p>A photo and a signature are needed to complete</p>
+                        <p>At least one photo and a signature are needed to complete</p>
                     </div>
                 </div>
                 <div class="attach-row" id="attachRow">
                     <label class="attach-btn" id="photoTile">
                         <x-ui-icon name="camera" />
-                        Photo
-                        <input type="file" name="completion_photo" accept="image/*" capture="environment" class="d-none" id="photoInput">
+                        <span id="photoTileLabel">Photo</span>
+                        <input type="file" accept="image/*" capture="environment" class="d-none" id="photoInput">
                     </label>
                     <label class="attach-btn">
                         <x-ui-icon name="paperclip" />
@@ -319,7 +327,8 @@
                         Signature
                     </div>
                 </div>
-                <div id="photoPreview"></div>
+                <div class="ph-grid" id="photoPreview"></div>
+                <p class="ph-count" id="photoCount" style="display:none;"></p>
 
                 <div id="sigWrapper" style="display:none;" class="mt-3">
                     <canvas id="sigPad" height="160"></canvas>
@@ -425,7 +434,7 @@
 
             // photo + signature
             const photoTile = document.getElementById('photoTile'), sigTile = document.getElementById('sigTrigger');
-            const needPhoto = !document.getElementById('photoInput').files.length, needSig = !hasSignature;
+            const needPhoto = !photos.length, needSig = !hasSignature;
             if (needPhoto) photoTile.classList.add('ss-invalid-wrap');
             if (needSig) sigTile.classList.add('ss-invalid-wrap');
             if (needPhoto || needSig) {
@@ -451,7 +460,7 @@
             Object.entries(err.errors).forEach(([key, msgs]) => {
                 const msg = Array.isArray(msgs) ? msgs[0] : msgs;
                 let target = null;
-                if (key === 'completion_photo') { target = document.getElementById('photoTile'); markBlock(target, document.getElementById('attachRow'), msg); }
+                if (key === 'completion_photo' || key.startsWith('extra_photos')) { target = document.getElementById('photoTile'); markBlock(target, document.getElementById('attachRow'), msg); }
                 else if (key === 'signature') { target = document.getElementById('sigTrigger'); markBlock(target, document.getElementById('attachRow'), msg); }
                 else if (key === 'unit_status_after') { target = document.querySelector('.status-choice'); markBlock(target, null, msg); }
                 else {
@@ -466,29 +475,45 @@
         }
 
         // ===== Photos: shrink on the phone before upload =====
-        // Phone photos are often 3-8 MB (too big for a slow connection and the 5 MB limit) and
-        // iPhone gallery photos can be HEIC. Re-draw as a normal JPEG, max 1600px (~200-500 KB).
+        // Phone photos are 3-25 MB (50-200 MP cameras) and iPhone gallery photos can be HEIC.
+        // Re-draw as a normal JPEG, longest side 1600 px (~200-500 KB) so it uploads fast on any signal.
+        // 1st way: createImageBitmap decodes straight to a small size — works even for huge photos on modest phones.
+        // 2nd way: the classic <img> decode. Only if both fail is the original sent (the server then checks it).
+        const PHOTO_MAX = 1600;
+        async function drawToJpeg(source, w, h, name) {
+            const scale = Math.min(1, PHOTO_MAX / Math.max(w, h));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(w * scale));
+            canvas.height = Math.max(1, Math.round(h * scale));
+            canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+            canvas.width = canvas.height = 0;   // free the memory straight away
+            return blob ? new File([blob], (name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : null;
+        }
         async function compressPhoto(file) {
-            if (!file || !file.type.startsWith('image/')) return file;
-            try {
-                const bitmap = await new Promise((resolve, reject) => {
-                    const img = new Image();
-                    img.onload = () => resolve(img);
-                    img.onerror = reject;
-                    img.src = URL.createObjectURL(file);
-                });
-                const scale = Math.min(1, 1600 / Math.max(bitmap.naturalWidth, bitmap.naturalHeight));
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.round(bitmap.naturalWidth * scale);
-                canvas.height = Math.round(bitmap.naturalHeight * scale);
-                canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-                URL.revokeObjectURL(bitmap.src);
-                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-                if (!blob) return file;
-                return new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
-            } catch (e) {
-                return file; // the browser couldn't read it — send the original and let the server decide
+            if (!file) return file;
+            if (file.type && !file.type.startsWith('image/')) return file;   // some cameras give no type at all — still try
+            if (window.createImageBitmap) {
+                try {
+                    const bmp = await createImageBitmap(file, { resizeWidth: PHOTO_MAX, resizeQuality: 'high', imageOrientation: 'from-image' });
+                    const out = await drawToJpeg(bmp, bmp.width, bmp.height, file.name);
+                    bmp.close && bmp.close();
+                    if (out) return out;
+                } catch (e) { /* not supported here — try the classic way */ }
             }
+            try {
+                const url = URL.createObjectURL(file);
+                const img = await new Promise((resolve, reject) => {
+                    const im = new Image();
+                    im.onload = () => resolve(im);
+                    im.onerror = reject;
+                    im.src = url;
+                });
+                const out = await drawToJpeg(img, img.naturalWidth, img.naturalHeight, file.name);
+                URL.revokeObjectURL(url);
+                if (out) return out;
+            } catch (e) { /* the browser couldn't read it */ }
+            return file;   // send the original and let the server decide
         }
 
         // ===== Sending: always get a clear message back, even on a weak connection =====
@@ -554,15 +579,41 @@
             btn.addEventListener('click', function() { this.closest('.parts-row').remove(); });
         });
 
-        document.getElementById('photoInput')?.addEventListener('change', function() {
-            const preview = document.getElementById('photoPreview');
-            if (this.files && this.files[0]) {
-                const reader = new FileReader();
-                reader.onload = e => preview.innerHTML = `<img src="${e.target.result}" class="img-fluid" alt="Completion photo">`;
-                document.getElementById('photoTile')?.classList.add('is-set');
-                clearBlock(document.getElementById('photoTile'));
-                reader.readAsDataURL(this.files[0]);
-            }
+        // ===== Completion photos: one is required, up to MAX_PHOTOS; each can be removed before completing =====
+        const MAX_PHOTOS = 6;
+        const photos = [];   // [{ file, url }]
+        const photoInput = document.getElementById('photoInput');
+        function renderPhotos() {
+            const grid = document.getElementById('photoPreview'), tile = document.getElementById('photoTile');
+            if (!grid || !tile) return;
+            grid.innerHTML = photos.map((p, i) => `
+                <div class="ph-thumb ${i === 0 && photos.length > 1 ? 'is-main' : ''}">
+                    <img src="${p.url}" alt="Photo ${i + 1}">
+                    <button type="button" class="ph-del" data-i="${i}" aria-label="Remove photo ${i + 1}"><x-ui-icon name="x" stroke="2.4" /></button>
+                </div>`).join('')
+                + (photos.length && photos.length < MAX_PHOTOS
+                    ? `<label class="ph-add" for="photoInput"><x-ui-icon name="plus" />Add photo</label>` : '');
+            tile.classList.toggle('is-set', photos.length > 0);
+            document.getElementById('photoTileLabel').textContent = photos.length ? (photos.length === 1 ? '1 photo' : photos.length + ' photos') : 'Photo';
+            photoInput.disabled = photos.length >= MAX_PHOTOS;
+            const count = document.getElementById('photoCount');
+            count.style.display = photos.length ? '' : 'none';
+            count.textContent = photos.length >= MAX_PHOTOS ? 'Maximum of ' + MAX_PHOTOS + ' photos reached.' : photos.length + ' of ' + MAX_PHOTOS + ' photos · tap Add photo for more';
+        }
+        photoInput?.addEventListener('change', function() {
+            [...(this.files || [])].forEach(file => {
+                if (photos.length < MAX_PHOTOS && file.type.startsWith('image/')) photos.push({ file, url: URL.createObjectURL(file) });
+            });
+            this.value = '';   // so the same camera can be used again for the next photo
+            if (photos.length) clearBlock(document.getElementById('photoTile'));
+            renderPhotos();
+        });
+        document.getElementById('photoPreview')?.addEventListener('click', function(e) {
+            const del = e.target.closest('.ph-del');
+            if (!del) return;
+            const [gone] = photos.splice(+del.dataset.i, 1);
+            if (gone) URL.revokeObjectURL(gone.url);
+            renderPhotos();
         });
 
         let sigCanvas, sigCtx, drawing = false, hasSignature = false;
@@ -767,7 +818,8 @@
             btn.innerText = 'Submitting...';
 
             const formData = new FormData(document.getElementById('activityForm'));
-            formData.set('completion_photo', await compressPhoto(document.getElementById('photoInput').files[0]));
+            formData.set('completion_photo', await compressPhoto(photos[0].file));
+            for (const p of photos.slice(1)) formData.append('extra_photos[]', await compressPhoto(p.file));
             formData.append('signature', sigCanvas.toDataURL('image/png'));
             formData.append('latitude', loc.latitude);
             formData.append('longitude', loc.longitude);

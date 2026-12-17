@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['subtitle' => 'Timesheet'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Timesheets', 'subtitle' => 'Timesheet Dashboard'])
+    <x-page-head parent="Timesheets" title="Timesheet Dashboard" sub="Working hours and check-ins of every technician" :export="route('admin.tracking.export', request()->query())" />
 
     <style>
         .ts-card {
@@ -87,60 +87,14 @@
         }
     </style>
 
-    {{-- Summary cards --}}
-    <div class="row g-3 mb-3">
-        <div class="col-6 col-md-2">
-            <div class="card ts-card">
-                <div class="card-body py-3">
-                    <div class="ts-stat-value">{{ $summary['total_technicians'] }}</div>
-                    <div class="ts-stat-label">Total Technicians</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-2">
-            <div class="card ts-card">
-                <div class="card-body py-3">
-                    <div class="ts-stat-value">{{ number_format($summary['total_hours'], 1) }}h</div>
-                    <div class="ts-stat-label">Total Hours</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-2">
-            <div class="card ts-card">
-                <div class="card-body py-3">
-                    <div class="ts-stat-value">{{ number_format($summary['regular_hours'], 1) }}h</div>
-                    <div class="ts-stat-label">Regular Hours</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-2">
-            <div class="card ts-card">
-                <div class="card-body py-3">
-                    <div class="ts-stat-value" style="color:#D64545;">{{ number_format($summary['overtime_hours'], 1) }}h
-                    </div>
-                    <div class="ts-stat-label">Overtime</div>
-                    @if (round($summary['hot_hours'], 1) > 0)
-                        <div class="ts-stat-label" style="color:#17A2B8; font-weight:600;">
-                            + {{ number_format($summary['hot_hours'], 1) }}h HOT (holiday)
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-2">
-            <div class="card ts-card">
-                <div class="card-body py-3">
-                    <div class="ts-stat-value" style="color:#2E9E5B;">{{ $summary['compliance'] }}%</div>
-                    <div class="ts-stat-label">Compliance</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-2 d-flex align-items-center">
-            <a href="{{ route('admin.tracking.export', request()->query()) }}" class="btn ss-export-btn w-100 justify-content-center">
-                <x-ui-icon name="download" size="15" stroke="2.2" /> Export
-            </a>
-        </div>
-    </div>
+    <x-stats :items="[
+        ['label' => 'Technicians', 'value' => $summary['total_technicians'], 'icon' => 'users', 'tone' => 'accent'],
+        ['label' => 'Total Hours', 'value' => number_format($summary['total_hours'], 1) . 'h', 'icon' => 'clock', 'tone' => 'blue'],
+        ['label' => 'Regular Hours', 'value' => number_format($summary['regular_hours'], 1) . 'h', 'icon' => 'briefcase', 'tone' => 'green'],
+        ['label' => 'Overtime', 'value' => number_format($summary['overtime_hours'], 1) . 'h', 'icon' => 'activity', 'tone' => 'red',
+            'note' => round($summary['hot_hours'], 1) > 0 ? '+ ' . number_format($summary['hot_hours'], 1) . 'h HOT (holiday)' : null],
+        ['label' => 'Compliance', 'value' => $summary['compliance'] . '%', 'icon' => 'shield', 'tone' => 'green', 'note' => 'fully approved days'],
+    ]" />
 
     {{-- Filters live in the column headings; this form just carries them --}}
     @php
@@ -177,9 +131,8 @@
             </div>
         </div>
     @else
-        <div class="alert alert-light border small mb-3">
-            <iconify-icon icon="solar:info-circle-outline"></iconify-icon>
-            Filter the <strong>Technician</strong> column to see their daily working-hours chart (Normal Time / Overtime / HOT on holidays).
+        <div class="ss-note"><x-ui-icon name="info" size="16" />
+            <span>Filter the <strong>Technician</strong> column to see their daily working-hours chart (Normal Time / Overtime / HOT on holidays).</span>
         </div>
     @endif
 
@@ -215,26 +168,12 @@
                         @php
                             $attendance = $job->attendance;
                             $hours = $job->hours; // this job only — normal / OT split at shift end
-                            $workTypeColorMap = [
-                                'ppm' => '#2E9E5B',
-                                'breakdown' => '#D64545',
-                                'repair' => '#F0730A',
-                                'casual_job' => '#9B59B6',
-                            ];
-                            $workTypeColor = $workTypeColorMap[$job->job_type] ?? '#8792a2';
                             $workTypeLabelMap = [
                                 'ppm' => 'Maintenance',
                                 'breakdown' => 'Breakdown',
                                 'repair' => 'Repair',
                                 'casual_job' => 'Casual Job',
                             ];
-                            $statusColorMap = [
-                                'completed' => '#2E9E5B',
-                                'in_progress' => '#17A2B8',
-                                'on_hold' => '#7A6FD0',
-                                'pending' => '#F0A202',
-                            ];
-                            $statusColor = $statusColorMap[$job->status] ?? '#8792a2';
                         @endphp
                         <tr>
                             <td>{{ $jobs->firstItem() + $loop->index }}</td>
@@ -276,8 +215,7 @@
                             </td>
                             <td>{{ optional(optional($attendance)->shift)->name ?? '—' }}</td>
                             <td>
-                                <span class="ts-pill ui-tint"
-                                    style="--c: {{ $workTypeColor }};">{{ $workTypeLabelMap[$job->job_type] ?? ucfirst($job->job_type) }}</span>
+                                {{ $workTypeLabelMap[$job->job_type] ?? ucfirst($job->job_type) }}
                             </td>
                             <td>{{ $hours && ! $hours['holiday'] ? number_format($hours['normal'], 2) . 'h' : '—' }}</td>
                             <td>
@@ -323,8 +261,7 @@
                                     {{ $attendance?->manager_approved_at ? 'Approved' : 'Pending' }}
                                 </span>
                             </td>
-                            <td><span class="ts-pill ui-tint"
-                                    style="--c: {{ $statusColor }};">{{ $statusOptions[$job->status] ?? ucfirst(str_replace('_', ' ', $job->status)) }}</span>
+                            <td><x-job-status :job="$job" />
                             </td>
                             <td class="text-center text-nowrap">
                                 <a href="{{ route('admin.tracking.show', $job->id) }}"

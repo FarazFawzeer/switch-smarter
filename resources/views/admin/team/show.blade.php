@@ -60,7 +60,7 @@
             {{-- Identity card --}}
             <div class="card tm-show-card">
                 <div class="card-body text-center">
-                    <img src="{{ user_avatar($team->image_path, $team->name) }}"
+                    <img src="{{ user_avatar($team->image_path, $team->name, 400) }}"
                         alt="{{ $team->name }}" class="rounded-circle mb-3"
                         style="width: 96px; height: 96px; object-fit: cover;">
                     <h5 class="mb-1 d-flex align-items-center justify-content-center"><x-role-bar :type="$team->type" height="20" />{{ $team->name }}</h5>

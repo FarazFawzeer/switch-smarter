@@ -1,7 +1,11 @@
 @extends('layouts.vertical', ['subtitle' => 'Team'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Team', 'subtitle' => 'Team', 'export' => true])
+    <x-page-head parent="Workforce" title="Team" sub="Engineers, supervisors and technicians, and who reports to whom" :export="true">
+        <x-slot:action>
+            <a href="{{ route('admin.team.create') }}" class="btn btn-sm btn-primary"><x-ui-icon name="user-plus" size="15" stroke="2.2" /> Add Team Member</a>
+        </x-slot:action>
+    </x-page-head>
 
     @php
         $roleColors = [
@@ -207,75 +211,23 @@
         }
     </style>
 
-    {{-- Quick role stats --}}
-    <div class="row g-3 mb-3">
-        <div class="col-6 col-md-3">
-            <div class="card tm-stat-card">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="tm-stat-icon" style="background: var(--ui-accent-soft); color: var(--ui-accent);">
-                        <iconify-icon icon="solar:user-check-outline"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="fw-bold" style="font-size:20px; color:#16233b;">{{ $roleCounts['Manager'] }}</div>
-                        <div class="small text-muted">Manager</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="card tm-stat-card">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="tm-stat-icon" style="background: rgba(23,162,184,0.10); color: #17A2B8;">
-                        <iconify-icon icon="solar:settings-outline"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="fw-bold" style="font-size:20px; color:#16233b;">{{ $roleCounts['Engineer'] }}</div>
-                        <div class="small text-muted">Engineers</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="card tm-stat-card">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="tm-stat-icon" style="background: rgba(240,162,2,0.10); color: #F0A202;">
-                        <iconify-icon icon="solar:users-group-rounded-outline"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="fw-bold" style="font-size:20px; color:#16233b;">{{ $roleCounts['Supervisor'] }}</div>
-                        <div class="small text-muted">Supervisors</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="card tm-stat-card">
-                <div class="card-body d-flex align-items-center gap-2">
-                    <div class="tm-stat-icon" style="background: rgba(46,158,91,0.10); color: #2E9E5B;">
-                        <iconify-icon icon="solar:user-id-outline"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="fw-bold" style="font-size:20px; color:#16233b;">{{ $roleCounts['Technician'] }}</div>
-                        <div class="small text-muted">Technicians</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    @php
+        // click a role = the list of those people (click again = everyone)
+        $roleOn = fn (string $role) => $view === 'master' && request('type') === $role;
+        $roleUrl = fn (string $role) => route('admin.team.index', array_filter(['view' => 'master', 'type' => $roleOn($role) ? null : $role]));
+    @endphp
+    <x-stats :items="[
+        ['label' => 'Managers', 'value' => $roleCounts['Manager'], 'icon' => 'shield', 'tone' => 'violet', 'url' => $roleUrl('Manager'), 'active' => $roleOn('Manager')],
+        ['label' => 'Engineers', 'value' => $roleCounts['Engineer'], 'icon' => 'settings', 'tone' => 'blue', 'url' => $roleUrl('Engineer'), 'active' => $roleOn('Engineer')],
+        ['label' => 'Supervisors', 'value' => $roleCounts['Supervisor'], 'icon' => 'user-check', 'tone' => 'amber', 'url' => $roleUrl('Supervisor'), 'active' => $roleOn('Supervisor')],
+        ['label' => 'Technicians', 'value' => $roleCounts['Technician'], 'icon' => 'wrench', 'tone' => 'green', 'url' => $roleUrl('Technician'), 'active' => $roleOn('Technician')],
+    ]" />
 
     {{-- Toolbar: view toggle + filters + Add --}}
-    <form method="GET" action="{{ route('admin.team.index') }}" id="filterForm" class="row g-2 mb-3 align-items-end">
-        <div class="col-auto">
-            <div class="tm-view-toggle d-flex">
-                <a href="{{ route('admin.team.index', ['view' => 'organization']) }}"
-                    class="{{ $view === 'organization' ? 'active' : '' }}">
-                    <iconify-icon icon="solar:sitemap-outline"></iconify-icon> Team Organization
-                </a>
-                <a href="{{ request()->fullUrlWithQuery(['view' => 'master']) }}"
-                    class="{{ $view === 'master' ? 'active' : '' }}">
-                    <iconify-icon icon="solar:list-outline"></iconify-icon> Employee Master
-                </a>
-            </div>
+    <form method="GET" action="{{ route('admin.team.index') }}" id="filterForm" class="ss-bar">
+        <div class="tm-view-toggle d-flex">
+            <a href="{{ route('admin.team.index', ['view' => 'organization']) }}" class="{{ $view === 'organization' ? 'active' : '' }}"><x-ui-icon name="users" size="15" /> Team Organization</a>
+            <a href="{{ request()->fullUrlWithQuery(['view' => 'master']) }}" class="{{ $view === 'master' ? 'active' : '' }}"><x-ui-icon name="list" size="15" /> Employee Master</a>
         </div>
         <input type="hidden" name="view" value="{{ $view }}">
         @if (request('sort'))
@@ -285,11 +237,13 @@
         @if (request('unassigned'))
             <input type="hidden" name="unassigned" value="1">
         @endif
-        <div class="col-auto ms-auto">
-            <a href="{{ route('admin.team.create') }}" class="btn btn-primary">
-                <iconify-icon icon="solar:user-plus-outline" style="margin-right:4px;"></iconify-icon> Add Team Member
-            </a>
-        </div>
+        @if ($view === 'master')
+            <div class="tm-legend ms-auto">
+                @foreach (array_keys(\App\Models\User::ROLE_COLORS) as $roleName)
+                    <span><x-role-bar :type="$roleName" height="14" />{{ $roleName }}</span>
+                @endforeach
+            </div>
+        @endif
     </form>
 
     @if ($view === 'master')
@@ -304,11 +258,6 @@
             'route_id' => ['Route', $routeOptions],
             'unassigned' => ['Supervisor', ['1' => 'Not assigned']],
         ]" :keep="['view']" />
-        <div class="tm-legend mb-2">
-            @foreach (array_keys(\App\Models\User::ROLE_COLORS) as $roleName)
-                <span><x-role-bar :type="$roleName" height="14" />{{ $roleName }}</span>
-            @endforeach
-        </div>
         <div class="card tm-card">
             <div class="table-responsive">
                 <table class="tm-master-table">

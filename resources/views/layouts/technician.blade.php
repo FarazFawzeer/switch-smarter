@@ -6,6 +6,8 @@
 
     {{-- Rev 9: low-data head — one small stylesheet, no web fonts / icon fonts / CDN scripts --}}
     @include('layouts.partials.tech-head')
+    {{-- one colour per job status, shared with the office screens --}}
+    <link rel="stylesheet" href="{{ asset('css/status-colors.css') }}?v={{ @filemtime(public_path('css/status-colors.css')) }}">
     {{-- technician app design (v4) --}}
     <link rel="stylesheet" href="{{ asset('css/tech-app.css') }}?v={{ @filemtime(public_path('css/tech-app.css')) }}">
 </head>

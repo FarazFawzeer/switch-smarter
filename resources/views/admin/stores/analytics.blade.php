@@ -1,26 +1,24 @@
 @extends('layouts.vertical', ['subtitle' => 'Store Analytics'])
 
 @section('content')
-    @include('layouts.partials.page-title', ['title' => 'Stores', 'subtitle' => 'Analytics', 'export' => true])
-    @include('admin.stores._styles')
-
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <x-page-head parent="Stores" title="Analytics" sub="What the store holds, what it issued and what needs reordering" :export="true">
         <div class="st-tabs">
-            @foreach ([3 => 'Last 3 months', 6 => 'Last 6 months', 12 => 'Last 12 months'] as $m => $label)
+            @foreach ([3 => '3 months', 6 => '6 months', 12 => '12 months'] as $m => $label)
                 <a href="{{ route('admin.stores.analytics', ['months' => $m]) }}" class="{{ $months === $m ? 'active' : '' }}">{{ $label }}</a>
             @endforeach
         </div>
         <a href="{{ route('admin.stores.inventory.index') }}" class="btn btn-outline-secondary btn-sm"><x-ui-icon name="package" size="15" /> Inventory</a>
-    </div>
+    </x-page-head>
+    @include('admin.stores._styles')
 
-    <div class="row g-3 mb-3 ss-stats-6">
-        <div class="col-6 col-md-4"><div class="st-stat" style="--c:#2E9E5B;"><div class="ic"><x-ui-icon name="package" size="20" /></div><div><div class="lbl">Stock value now</div><div class="num money">{{ money($summary['value']) }}</div></div></div></div>
-        <div class="col-6 col-md-4"><div class="st-stat" style="--c:#D64545;"><div class="ic"><x-ui-icon name="shopping-cart" size="20" /></div><div><div class="lbl">Issued ({{ $months }} mo)</div><div class="num money">{{ money($summary['issued']) }}</div></div></div></div>
-        <div class="col-6 col-md-4"><div class="st-stat" style="--c:#2E6BD8;"><div class="ic"><x-ui-icon name="file-text" size="20" /></div><div><div class="lbl">Requests</div><div class="num">{{ $summary['requests'] }}</div></div></div></div>
-        <div class="col-6 col-md-4"><a class="st-stat" href="{{ route('admin.stores.requests.index', ['status' => 'pending']) }}" style="--c:#E08A00;"><div class="ic"><x-ui-icon name="clock" size="20" /></div><div><div class="lbl">Awaiting approval</div><div class="num">{{ $summary['pending'] }}</div></div></a></div>
-        <div class="col-6 col-md-4"><a class="st-stat" href="{{ route('admin.stores.requests.index', ['status' => 'approved']) }}" style="--c:#7A6FD0;"><div class="ic"><x-ui-icon name="package" size="20" /></div><div><div class="lbl">To issue</div><div class="num">{{ $summary['to_issue'] }}</div></div></a></div>
-        <div class="col-6 col-md-4"><a class="st-stat" href="{{ route('admin.stores.inventory.index', ['stock' => 'low']) }}" style="--c:#E08A00;"><div class="ic"><x-ui-icon name="alert" size="20" /></div><div><div class="lbl">Low stock items</div><div class="num">{{ $summary['low'] }}</div></div></a></div>
-    </div>
+    <x-stats :items="[
+        ['label' => 'Stock value', 'value' => number_format((float) $summary['value'], 2), 'unit' => 'QAR', 'icon' => 'package', 'tone' => 'green'],
+        ['label' => 'Issued', 'value' => number_format((float) $summary['issued'], 2), 'unit' => 'QAR', 'icon' => 'shopping-cart', 'tone' => 'accent', 'note' => 'last ' . $months . ' months'],
+        ['label' => 'Requests', 'value' => $summary['requests'], 'icon' => 'file-text', 'tone' => 'blue', 'note' => 'last ' . $months . ' months'],
+        ['label' => 'To approve', 'value' => $summary['pending'], 'icon' => 'clock', 'tone' => 'amber', 'url' => route('admin.stores.requests.index', ['status' => 'pending']), 'title' => 'Open these requests'],
+        ['label' => 'To issue', 'value' => $summary['to_issue'], 'icon' => 'shopping-cart', 'tone' => 'violet', 'url' => route('admin.stores.requests.index', ['status' => 'approved']), 'title' => 'Open these requests'],
+        ['label' => 'Low stock', 'value' => $summary['low'], 'icon' => 'alert', 'tone' => 'red', 'url' => route('admin.stores.inventory.index', ['stock' => 'low']), 'title' => 'Open these items'],
+    ]" />
 
     <div class="row g-3">
         <div class="col-xl-7">
@@ -40,11 +38,11 @@
                     @forelse ($byProject as $row)
                         <div class="mb-2">
                             <div class="d-flex justify-content-between small">
-                                <span class="st-name text-truncate" style="max-width: 65%;">{{ $projectNames[$row->contract_id] ?? 'Project #' . $row->contract_id }}</span>
+                                <span class="st-name text-truncate" style="max-width: 65%;">{{ $row->name }}</span>
                                 <span class="fw-bold">{{ money($row->cost) }}</span>
                             </div>
                             <div class="progress" style="height: 6px;"><div class="progress-bar" style="width: {{ round((float) $row->cost / $maxProject * 100) }}%; background:var(--ui-accent);"></div></div>
-                            <div class="st-sub">{{ $row->requests }} request(s)</div>
+                            <div class="st-sub">{{ $row->requests }} {{ \Illuminate\Support\Str::plural('request', $row->requests) }}</div>
                         </div>
                     @empty
                         <div class="text-muted small py-4 text-center">Nothing issued in this period.</div>

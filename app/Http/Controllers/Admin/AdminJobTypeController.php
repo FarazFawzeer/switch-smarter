@@ -119,7 +119,8 @@ class AdminJobTypeController extends Controller
         // A text search (job number, unit, project) or a date range looks across ALL months —
         // a job number typed in from an older report must still be found.
         $searchAllMonths = $search !== '' || $jobNo !== '' || $project !== '' || $unit !== ''
-            || $request->filled('date_from') || $request->filled('date_to');
+            || $request->filled('date_from') || $request->filled('date_to')
+            || $request->input('status') === 'open'; // open work from any month (dashboard cards link here)
 
         // Main jobs only: when 2+ technicians attend the same job, the extra technicians'
         // rows are linked helpers — listed under the job, but never counted twice.
@@ -185,6 +186,10 @@ class AdminJobTypeController extends Controller
             });
         }
 
+        if ($request->input('status') === 'open') {
+            $query->whereIn('status', JobRecord::OPEN_STATUSES);
+        }
+
         $summaryQuery = clone $query;
         $summary = $summaryQuery->selectRaw("
                 SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
@@ -197,7 +202,7 @@ class AdminJobTypeController extends Controller
             ", [now()->toDateString(), now()->toDateString()])
             ->first();
 
-        if ($request->filled('status')) {
+        if ($request->filled('status') && $request->input('status') !== 'open') {
             $status = $request->input('status');
             if ($status === 'overdue') {
                 $query->whereIn('status', ['pending', 'overdue'])->whereDate('scheduled_date', '<', now()->toDateString());
@@ -353,8 +358,7 @@ class AdminJobTypeController extends Controller
         if ($request->hasFile('quotation_attachment')) {
             $file = $request->file('quotation_attachment');
             $filename = time() . '_' . \Illuminate\Support\Str::random(6) . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('casual-job-quotations', $filename, 'public');
-            $data['quotation_attachment'] = 'casual-job-quotations/' . $filename;
+            $data['quotation_attachment'] = \App\Support\ImageOptimizer::store($file, 'casual-job-quotations', $filename, \App\Support\ImageOptimizer::DOCUMENT);   // resized + metadata stripped (images only)
         }
 
         $extraTechnicianIds = collect($data['additional_technician_ids'] ?? [])

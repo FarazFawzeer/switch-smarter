@@ -12,6 +12,9 @@ class JobRecord extends Model
 {
     protected $table = 'jobs_records';
 
+    /** Work that is not finished yet, whatever its date. */
+    public const OPEN_STATUSES = ['pending', 'overdue', 'in_progress', 'on_hold'];
+
     protected $fillable = [
         'site_id',
         'contract_id',
@@ -38,6 +41,7 @@ class JobRecord extends Model
         'check_out_lat',
         'check_out_lng',
         'completion_photo',
+        'completion_photos',
         'signature_path',
         'work_notes',
         'parts_used',
@@ -66,10 +70,17 @@ class JobRecord extends Model
         'check_in_time'  => 'datetime',
         'check_out_time' => 'datetime',
         'parts_used'     => 'array',
+        'completion_photos' => 'array',
         'quotation_date'   => 'date',
         'po_received_date' => 'date',
         'times_adjusted_at' => 'datetime',
     ];
+
+    /** Every completion photo: the first (completion_photo) then any extra ones. */
+    public function completionPhotoList(): array
+    {
+        return array_values(array_filter(array_merge([$this->completion_photo], (array) ($this->completion_photos ?? []))));
+    }
 
     public function site(): BelongsTo
     {

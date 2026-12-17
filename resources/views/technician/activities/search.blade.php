@@ -2,7 +2,6 @@
 
 @section('content')
     @php
-        $colorMap = ['ppm' => '#2E9E5B', 'casual_job' => '#8E5BD6', 'repair' => '#E08A00', 'breakdown' => '#D64545'];
         $labelMap = ['ppm' => 'Preventive Maintenance', 'casual_job' => 'Casual Job', 'repair' => 'Repair', 'breakdown' => 'Breakdown'];
         $iconMap = ['ppm' => 'calendar', 'casual_job' => 'briefcase', 'repair' => 'wrench', 'breakdown' => 'alert'];
         $acceptsJobNo = in_array($type, ['breakdown', 'repair'], true);

@@ -249,6 +249,11 @@ class ContractController extends Controller implements HasMiddleware
             });
         }
 
+        // the summary cards count every matching project, not only the page on screen
+        $statusCounts = (clone $query)->toBase()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        // a project's towers / buildings are separate rows: count the project once, by name
+        $projectCount = (clone $query)->distinct()->count(\Illuminate\Support\Facades\DB::raw('TRIM(project_name)'));
+
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
@@ -270,7 +275,7 @@ class ContractController extends Controller implements HasMiddleware
 
         $contracts = $query->latest()->paginate(9)->withQueryString();
 
-        return view('admin.contracts.index', compact('contracts'))->with('view', 'grid');
+        return view('admin.contracts.index', compact('contracts', 'statusCounts', 'projectCount'))->with('view', 'grid');
     }
 
     public function show(Contract $contract)
@@ -324,8 +329,7 @@ class ContractController extends Controller implements HasMiddleware
         if ($request->hasFile('contract_document')) {
             $file = $request->file('contract_document');
             $filename = time() . '_' . Str::slug($data['project_name']) . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('contracts', $filename, 'public');
-            $data['contract_document'] = 'contracts/' . $filename;
+            $data['contract_document'] = \App\Support\ImageOptimizer::store($file, 'contracts', $filename, \App\Support\ImageOptimizer::DOCUMENT);   // resized + metadata stripped (images only)
         }
 
         $contract = DB::transaction(function () use ($data, $elevators) {
@@ -402,8 +406,7 @@ class ContractController extends Controller implements HasMiddleware
             }
             $file = $request->file('contract_document');
             $filename = time() . '_' . Str::slug($data['project_name']) . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('contracts', $filename, 'public');
-            $data['contract_document'] = 'contracts/' . $filename;
+            $data['contract_document'] = \App\Support\ImageOptimizer::store($file, 'contracts', $filename, \App\Support\ImageOptimizer::DOCUMENT);   // resized + metadata stripped (images only)
         }
 
         // Units are updated IN PLACE (matched by id, then by identification no) — never

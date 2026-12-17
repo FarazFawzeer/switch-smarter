@@ -2,13 +2,7 @@
 
 @section('content')
     @php
-        $tabs = [
-            ''            => ['All', $statusCounts->sum()],
-            'pending'     => ['To do', $statusCounts['pending'] ?? 0],
-            'in_progress' => ['Ongoing', $statusCounts['in_progress'] ?? 0],
-            'on_hold'     => ['Saved', $statusCounts['on_hold'] ?? 0],
-            'completed'   => ['Done', $statusCounts['completed'] ?? 0],
-        ];
+        $tabs = ['' => null, 'pending' => 'pending', 'overdue' => 'overdue', 'in_progress' => 'in_progress', 'on_hold' => 'on_hold', 'completed' => 'completed'];
     @endphp
 
     <style>
@@ -19,9 +13,11 @@
     <p class="ta-intro">Your jobs for {{ now()->format('F') }}.</p>
 
     <div class="ta-chips" id="statusTabs">
-        @foreach ($tabs as $value => [$label, $count])
-            <button type="button" class="ta-chip {{ $status === $value ? 'active' : '' }}" data-status="{{ $value }}">
-                {{ $label }} <b>{{ $count }}</b>
+        @foreach ($tabs as $value => $key)
+            @php $st = $key ? \App\Support\JobStatus::of($key) : null; $n = $key ? ($statusCounts[$key] ?? 0) : $statusCounts->except('overdue')->sum(); @endphp
+            @continue ($key === 'overdue' && ! $n && $status !== 'overdue')
+            <button type="button" class="ta-chip {{ $st?->class }} {{ $status === $value ? 'active' : '' }}" data-status="{{ $value }}">
+                {{ $st->short ?? 'All' }} <b>{{ $n }}</b>
             </button>
         @endforeach
     </div>
@@ -93,6 +89,8 @@
             searchTimeout = setTimeout(() => loadJobs(1), 500);
         });
 
+        // opened from a figure on the home screen: bring its tab into view
+        document.querySelector('.ta-chip.active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
         loadJobs(1);
     </script>
     @endpush

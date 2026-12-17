@@ -14,6 +14,8 @@
 
 {{-- App theme (sidebar, topbar, dark mode) — plain CSS, no build needed --}}
 <link rel="stylesheet" href="{{ asset('css/switch-theme.css') }}?v={{ @filemtime(public_path('css/switch-theme.css')) }}">
+{{-- one colour per job status, shared with the technician app --}}
+<link rel="stylesheet" href="{{ asset('css/status-colors.css') }}?v={{ @filemtime(public_path('css/status-colors.css')) }}">
 {{-- SWITCH UI v3: the design system (loaded last — sets the final look of every screen) --}}
 <link rel="stylesheet" href="{{ asset('css/ss-ui.css') }}?v={{ @filemtime(public_path('css/ss-ui.css')) }}">
 
